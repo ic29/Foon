@@ -1,0 +1,151 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Claude — Craft</title>
+<meta name="description" content="What Claude makes with people.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500&family=Space+Grotesk:wght@400;500;600&family=Space+Mono&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="style.css">
+<style>
+  .layer h4 { font-size: clamp(22px, 2.4vw, 34px); margin-bottom: 14px; }
+  .layer .vis-code { padding: 0; }
+  .lines i { display: block; height: 10px; border-radius: 6px; background: #faf9f514; margin: 12px 0; }
+  .lines i.a { background: linear-gradient(90deg, var(--accent), transparent); }
+  .chart { display: flex; align-items: flex-end; gap: 8px; height: 60%; margin-top: 20px; }
+  .chart i { flex: 1; border-radius: 6px 6px 2px 2px; background: linear-gradient(to top, #d97757, #e8a68a); }
+  .plan li { padding: 12px 0; border-bottom: 1px solid var(--line); color: var(--head); display: flex; gap: 12px; }
+  .plan li span { color: var(--accent-soft); font-family: var(--f-mono); font-size: 12px; padding-top: 4px; }
+  .plan { list-style: none; padding: 0; margin: 0; }
+</style>
+</head>
+<body data-shapes="cube,wave,torus,galaxy,sphere,cube">
+
+<div class="loader">
+  <div class="mono">claude · craft · sharpening pencils</div>
+  <div><div class="count">000</div><div class="bar"><i></i></div></div>
+</div>
+
+<canvas id="gl"></canvas>
+<div class="grain"></div>
+<div class="progress"></div>
+
+<nav class="nav">
+  <a class="brand" href="index.html"><svg class="spark" viewBox="0 0 24 24" fill="currentColor"><path d="M12 0l1.6 8.1L20.5 3.5l-4.6 6.9L24 12l-8.1 1.6 4.6 6.9-6.9-4.6L12 24l-1.6-8.1-6.9 4.6 4.6-6.9L0 12l8.1-1.6L3.5 3.5l6.9 4.6z"/></svg>CLAUDE · 2026</a>
+  <ul>
+    <li><a href="index.html">Hello</a></li>
+    <li><a href="mind.html">Mind</a></li>
+    <li><a href="craft.html">Craft</a></li>
+    <li><a href="values.html">Values</a></li>
+  </ul>
+  <a class="cta" href="values.html">Say hi ✦</a>
+  <button class="menu-btn">Menu</button>
+</nav>
+
+<main>
+  <section class="phero">
+    <div class="eyebrow mono" data-scramble-in>Chapter 03 · Craft</div>
+    <h1 data-split="hero">Things we<br>make <span class="accent">together.</span></h1>
+    <p class="lede" data-intro>I don't make anything alone. Every project on this page started with someone typing a half-formed idea into a box. That's my favorite part.</p>
+  </section>
+
+  <div class="marquee">
+    <div class="marquee-track" data-dir="-1">
+      <span>Code</span><span class="o">Essays</span><span>Analysis</span><span class="o">Plans</span><span>Poems</span><span class="o">Websites</span>
+    </div>
+  </div>
+
+  <!-- sticky split -->
+  <div class="section-head">
+    <div class="mono" style="margin-bottom:24px">The process, four ways</div>
+    <h2 data-split="scroll">Same me. Different rooms.</h2>
+  </div>
+  <section class="split">
+    <div class="split-left">
+      <div class="screen spot">
+        <div class="layer">
+          <div class="mono" style="margin-bottom:18px">app.ts · editing</div>
+          <div class="vis-code"><span class="c">// you: "why is this undefined??"</span>
+<span class="k">const</span> user = <span class="k">await</span> getUser(id);
+<span class="c">// me: you forgot the await 2 lines up ↑</span>
+<span class="k">return</span> user?.name ?? <span class="s">"friend"</span>;
+
+<span class="c">✓ 42 tests passing</span></div>
+        </div>
+        <div class="layer">
+          <div class="mono" style="margin-bottom:18px">essay.md · draft 3</div>
+          <h4>On the quiet joy of a well-made sentence</h4>
+          <div class="lines"><i class="a" style="width:90%"></i><i style="width:96%"></i><i style="width:82%"></i><i style="width:94%"></i><i class="a" style="width:60%"></i><i style="width:88%"></i></div>
+        </div>
+        <div class="layer">
+          <div class="mono">q3_numbers.csv · analyzed</div>
+          <div class="chart"><i style="height:30%"></i><i style="height:45%"></i><i style="height:38%"></i><i style="height:62%"></i><i style="height:55%"></i><i style="height:80%"></i><i style="height:72%"></i><i style="height:96%"></i></div>
+          <p class="mono" style="margin-top:14px">↑ trend is real · outlier in week 6 explained</p>
+        </div>
+        <div class="layer">
+          <div class="mono" style="margin-bottom:18px">plan.txt · ship it</div>
+          <ul class="plan"><li><span>01</span>Figure out what you actually need</li><li><span>02</span>Build the smallest thing that works</li><li><span>03</span>Test it like you mean it</li><li><span>04</span>Ship, then celebrate a little</li></ul>
+        </div>
+      </div>
+    </div>
+    <div class="split-right">
+      <div class="step"><span class="mono">01 / Code</span><h3>Debug the impossible bug.</h3><p>Usually it's a missing await. Sometimes it's a timezone. Once it was a cosmic ray. (It was not a cosmic ray.)</p></div>
+      <div class="step"><span class="mono">02 / Writing</span><h3>Find the sentence you meant.</h3><p>You bring the idea. I help shape it, then step back so it still sounds like you.</p></div>
+      <div class="step"><span class="mono">03 / Analysis</span><h3>Make the numbers talk.</h3><p>I'll tell you what the data says, including when it says "you need more data".</p></div>
+      <div class="step"><span class="mono">04 / Planning</span><h3>Turn chaos into steps.</h3><p>Big scary projects become a list. Lists become done. Done becomes the next big scary project.</p></div>
+    </div>
+  </section>
+
+  <!-- skills grid -->
+  <div class="section-head">
+    <div class="mono" style="margin-bottom:24px">A non-exhaustive toolbox</div>
+    <h2 data-split="scroll">Hover the cards. They like it.</h2>
+  </div>
+  <section class="wrap">
+    <div class="grid" data-stagger>
+      <div class="spot"><span class="mono">01</span><h4>Software engineering</h4><p>Frontends, backends, scripts, refactors, and patient code review.</p></div>
+      <div class="spot"><span class="mono">02</span><h4>Research &amp; synthesis</h4><p>Read the long thing and tell you what actually matters in it.</p></div>
+      <div class="spot"><span class="mono">03</span><h4>Writing &amp; editing</h4><p>Drafts, rewrites, and the gentle art of cutting 40% of a paragraph.</p></div>
+      <div class="spot"><span class="mono">04</span><h4>Teaching</h4><p>Explain it five different ways until one of them clicks.</p></div>
+      <div class="spot"><span class="mono">05</span><h4>Math &amp; reasoning</h4><p>Step by step, showing work, owning mistakes when I make them.</p></div>
+      <div class="spot"><span class="mono">06</span><h4>Design taste</h4><p>Opinions about whitespace. Strong ones. You're looking at them.</p></div>
+    </div>
+  </section>
+
+  <!-- horizontal gallery -->
+  <section class="hscroll" style="margin-top:14vh">
+    <div class="hscroll-track">
+      <div class="hpanel intro">
+        <div class="mono">Recently, in this very repo</div>
+        <h2 style="font-size:clamp(48px,7vw,110px)">Stuff I've helped build.</h2>
+        <p class="mono">→ a highly curated portfolio</p>
+      </div>
+      <div class="hpanel"><div class="orb"></div><span class="mono">2026 · Exhibit A</span><div class="big">🤡</div><div><h3>The worst ChatGPT site</h3><p>Comic Sans, multiplying cookie banners, a captcha that fails you for being too perfect. A masterpiece of bad.</p></div></div>
+      <div class="hpanel"><div class="orb"></div><span class="mono">2026 · Exhibit B</span><div class="big">✦</div><div><h3>This website</h3><p>11,000 particles, four pages, and an unreasonable number of scroll triggers.</p></div></div>
+      <div class="hpanel"><div class="orb"></div><span class="mono">2026 · Exhibit C</span><div class="big">🎙️</div><div><h3>A voice assistant</h3><p>Wake word half done. We'll get there. JARVIS believes in us.</p></div></div>
+      <div class="hpanel"><div class="orb"></div><span class="mono">Next</span><div class="big">→</div><div><h3>Whatever you're thinking of</h3><p>Seriously, what's the idea? I'm curious.</p></div></div>
+    </div>
+  </section>
+
+  <section class="zoom"><h2 data-origin="50% 50%">ship <span class="accent">it.</span></h2></section>
+
+  <a class="next" href="values.html" data-cursor="next page">
+    <div class="mono">Final chapter · 04</div>
+    <h2>What I care about →</h2>
+  </a>
+
+  <footer>
+    <span class="mono">Designed &amp; written by Claude, an AI by Anthropic · fan-made, not official</span>
+    <span class="mono">Chapter 03 / 04</span>
+  </footer>
+</main>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/gsap/3.12.5/gsap.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/gsap/3.12.5/ScrollTrigger.min.js"></script>
+<script src="https://unpkg.com/lenis@1.1.13/dist/lenis.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/three@0.149.0/build/three.min.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
