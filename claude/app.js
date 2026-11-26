@@ -78,6 +78,10 @@
     mouse.x = e.clientX; mouse.y = e.clientY;
     mouse.nx = e.clientX / innerWidth * 2 - 1; mouse.ny = -(e.clientY / innerHeight * 2 - 1);
   });
+  addEventListener('touchmove', e => {
+    const t = e.touches[0]; if (!t) return;
+    mouse.nx = t.clientX / innerWidth * 2 - 1; mouse.ny = -(t.clientY / innerHeight * 2 - 1);
+  }, { passive: true });
   if (fine) {
     const c = document.createElement('div');
     c.className = 'cursor';
@@ -127,14 +131,58 @@
   lenis.on('scroll', ({ scroll, limit }) => {
     if (nav) {
       nav.classList.toggle('scrolled', scroll > 40);
-      nav.classList.toggle('hide', scroll > lastY && scroll > 400 && !nav.classList.contains('open'));
+      nav.classList.toggle('hide', scroll > lastY && scroll > 400 && !document.documentElement.classList.contains('menu-open'));
     }
     lastY = scroll;
     if (progress) progress.style.transform = `scaleX(${limit ? scroll / limit : 0})`;
   });
+  const here = location.pathname.split('/').pop();
+  const navLinks = $$('.nav ul a');
+  navLinks.forEach(a => { if (a.getAttribute('href') === (/\.html$/.test(here) ? here : 'index.html')) a.classList.add('active'); });
+
+  /* ---------- full-screen menu ---------- */
   const mb = $('.menu-btn');
-  if (mb) mb.addEventListener('click', () => nav.classList.toggle('open'));
-  $$('.nav ul a').forEach(a => { if (a.getAttribute('href') === (location.pathname.split('/').pop() || 'index.html')) a.classList.add('active'); });
+  if (mb && nav) {
+    mb.innerHTML = '<span class="lbl">Menu</span><span class="burger"><i></i><i></i></span>';
+    mb.setAttribute('aria-expanded', 'false');
+    const lbl = $('.lbl', mb);
+    const descs = { 'index.html': 'Who I am', 'mind.html': 'How I think', 'craft.html': 'What I make', 'values.html': 'What I care about' };
+    const mm = document.createElement('div');
+    mm.className = 'mmenu';
+    mm.innerHTML = '<div class="inner"></div><div class="glow"></div><ol>' + navLinks.map((a, i) => {
+      const h = a.getAttribute('href');
+      return `<li><a href="${h}" class="${a.classList.contains('active') ? 'active' : ''}"><span class="n">0${i + 1}</span><span class="t">${a.textContent}</span><span class="d">${descs[h] || ''}</span></a></li>`;
+    }).join('') + '</ol><div class="foot"><span class="mono">Claude · a self-portrait</span><span class="mono">4 chapters · scroll slowly</span></div>';
+    document.body.appendChild(mm);
+    const inner = $('.inner', mm), mlinks = $$('li a', mm), foot = $('.foot', mm);
+    let isOpen = false;
+    const circle = (r) => { const b = mb.getBoundingClientRect(); return `circle(${r} at ${b.left + b.width - 23}px ${b.top + b.height / 2}px)`; };
+    const toggle = (force) => {
+      isOpen = typeof force === 'boolean' ? force : !isOpen;
+      document.documentElement.classList.toggle('menu-open', isOpen);
+      mb.setAttribute('aria-expanded', String(isOpen));
+      lbl.dataset.text = isOpen ? 'Close' : 'Menu'; scramble(lbl, .4);
+      gsap.killTweensOf([mm, inner, mlinks, foot]);
+      if (isOpen) {
+        lenis.stop();
+        nav.classList.remove('hide');
+        gsap.set(mm, { visibility: 'visible', clipPath: circle('0px') });
+        gsap.set(inner, { clipPath: circle('0px') });
+        gsap.to(mm, { clipPath: circle('150vmax'), duration: 1.1, ease: 'expo.inOut' });
+        gsap.to(inner, { clipPath: circle('150vmax'), duration: 1.1, ease: 'expo.inOut', delay: .12 });
+        gsap.fromTo(mlinks, { yPercent: 120, rotate: 4 }, { yPercent: 0, rotate: 0, duration: 1.1, ease: EASE, stagger: .07, delay: .4 });
+        gsap.fromTo(foot, { opacity: 0, y: 20 }, { opacity: 1, y: 0, duration: .8, delay: .8 });
+      } else {
+        lenis.start();
+        gsap.to(mlinks, { yPercent: -120, duration: .5, ease: 'power3.in', stagger: .04 });
+        gsap.to(inner, { clipPath: circle('0px'), duration: .9, ease: 'expo.inOut', delay: .2 });
+        gsap.to(mm, { clipPath: circle('0px'), duration: .9, ease: 'expo.inOut', delay: .3, onComplete: () => gsap.set(mm, { visibility: 'hidden' }) });
+      }
+    };
+    mb.addEventListener('click', () => toggle());
+    addEventListener('keydown', e => { if (e.key === 'Escape' && isOpen) toggle(false); });
+    addEventListener('resize', () => { if (isOpen && innerWidth > 860) toggle(false); });
+  }
 
   /* ---------- page transitions ---------- */
   const curtain = document.createElement('div');
@@ -198,7 +246,8 @@
     const canvas = $('#gl');
     if (!canvas || !window.THREE) return;
     const order = (document.body.dataset.shapes || 'spark,sphere,galaxy').split(',');
-    const N = innerWidth < 760 ? 5000 : 11000;
+    const small = innerWidth < 760;
+    const N = small ? 8000 : 12000;
     const renderer = new THREE.WebGLRenderer({ canvas, antialias: false, alpha: true });
     renderer.setPixelRatio(Math.min(devicePixelRatio, 1.75));
     renderer.setSize(innerWidth, innerHeight);
@@ -217,20 +266,23 @@
 
     const mat = new THREE.ShaderMaterial({
       transparent: true, depthWrite: false, blending: THREE.AdditiveBlending,
-      uniforms: { uT: { value: 0 }, uMix: { value: 0 }, uExplode: { value: 0 }, uPx: { value: renderer.getPixelRatio() }, uMouse: { value: new THREE.Vector2() }, uFade: { value: 1 } },
+      uniforms: { uT: { value: 0 }, uMix: { value: 0 }, uExplode: { value: 0 }, uBurst: { value: 0 }, uSize: { value: small ? 1.6 : 1 }, uPx: { value: renderer.getPixelRatio() }, uMouse: { value: new THREE.Vector2() }, uFade: { value: 1 } },
       vertexShader: `
         attribute vec3 posB; attribute float rnd;
-        uniform float uT, uMix, uExplode, uPx; uniform vec2 uMouse;
+        uniform float uT, uMix, uExplode, uBurst, uSize, uPx; uniform vec2 uMouse;
         varying float vR; varying float vD;
         void main(){
           float m = smoothstep(0.0, 1.0, clamp(uMix * 1.25 - rnd * 0.25, 0.0, 1.0));
           vec3 p = mix(position, posB, m);
-          float n = sin(p.x * 1.7 + uT * .9 + rnd * 6.28) * cos(p.y * 1.3 - uT * .7) * .08;
-          p += normalize(p + 0.0001) * (n + uExplode * (0.4 + rnd * 1.6));
+          float n = sin(p.x * 1.7 + uT * .9 + rnd * 6.28) * cos(p.y * 1.3 - uT * .7) * .17;
+          p *= 1.0 + sin(uT * 1.1 + rnd * 6.28) * .025 + sin(uT * .6) * .03;
+          float sw = uT * .25 + length(p.xz) * .35;
+          p.xz += vec2(-p.z, p.x) * sin(sw) * .04;
+          p += normalize(p + 0.0001) * (n + (uExplode + uBurst) * (0.4 + rnd * 1.6));
           p.xy += uMouse * 0.25 * (0.5 + rnd);
           vec4 mv = modelViewMatrix * vec4(p, 1.0);
           gl_Position = projectionMatrix * mv;
-          gl_PointSize = (1.4 + rnd * 2.6) * uPx * (7.0 / -mv.z);
+          gl_PointSize = (1.4 + rnd * 2.6) * uSize * uPx * (7.0 / -mv.z);
           vR = rnd; vD = -mv.z;
         }`,
       fragmentShader: `
@@ -242,11 +294,42 @@
           vec3 violet = vec3(.851, .467, .341), lilac = vec3(.91, .651, .541), warm = vec3(.98, .976, .961);
           vec3 c = mix(violet, lilac, smoothstep(.3, .9, vR));
           c = mix(c, warm, step(.93, vR));
-          gl_FragColor = vec4(c, a * .85 * uFade * smoothstep(16.0, 5.0, vD));
+          gl_FragColor = vec4(c, a * .95 * uFade * smoothstep(16.0, 5.0, vD));
         }`,
     });
     const pts = new THREE.Points(geo, mat);
     scene.add(pts);
+
+    // warp starfield: flies toward the camera, faster when you scroll
+    const SN = small ? 900 : 2200;
+    const sPos = new Float32Array(SN * 3);
+    const resetStar = (i, z) => { sPos[i * 3] = (Math.random() - .5) * 26; sPos[i * 3 + 1] = (Math.random() - .5) * 18; sPos[i * 3 + 2] = z; };
+    for (let i = 0; i < SN; i++) resetStar(i, -Math.random() * 40 + 6);
+    const sGeo = new THREE.BufferGeometry();
+    sGeo.setAttribute('position', new THREE.BufferAttribute(sPos, 3));
+    const sMat = new THREE.ShaderMaterial({
+      transparent: true, depthWrite: false, blending: THREE.AdditiveBlending,
+      uniforms: { uPx: { value: renderer.getPixelRatio() }, uSize: { value: small ? 1.4 : 1 } },
+      vertexShader: `uniform float uPx, uSize; varying float vA;
+        void main(){ vec4 mv = modelViewMatrix * vec4(position, 1.0); gl_Position = projectionMatrix * mv;
+          gl_PointSize = max(.6, uPx * uSize * 16.0 / -mv.z); vA = smoothstep(40.0, 6.0, -mv.z) * smoothstep(.5, 3.0, -mv.z); }`,
+      fragmentShader: `varying float vA; void main(){ float d = length(gl_PointCoord - .5); if (d > .5) discard;
+          gl_FragColor = vec4(vec3(.98, .9, .84), smoothstep(.5, 0.0, d) * vA * .7); }`,
+    });
+    const stars = new THREE.Points(sGeo, sMat);
+    scene.add(stars);
+
+    // tap / click anywhere (not on a control) sends a shockwave through the particles
+    addEventListener('pointerdown', e => {
+      if (e.target.closest('a,button,summary,input,.mmenu')) return;
+      gsap.timeline().to(mat.uniforms.uBurst, { value: 1.6, duration: .25, ease: 'power3.out' }).to(mat.uniforms.uBurst, { value: 0, duration: 1.8, ease: 'elastic.out(1,0.35)' });
+    });
+
+    const aurora = document.createElement('div');
+    aurora.className = 'aurora';
+    aurora.innerHTML = '<div class="aurora-in"><span></span><span></span><span></span></div>';
+    const auroraIn = aurora.firstChild;
+    canvas.parentNode.insertBefore(aurora, canvas);
 
     let seg = -1;
     function setSegment(s) {
@@ -269,7 +352,12 @@
       mat.uniforms.uExplode.value += (Math.min(Math.abs(velocity) * .02, 1.2) - mat.uniforms.uExplode.value) * .08;
       smouse.lerp(new THREE.Vector2(mouse.nx, mouse.ny), .05);
       mat.uniforms.uMouse.value.copy(smouse);
-      rotY += 0.0025 + velocity * 0.0004;
+      rotY += 0.004 + velocity * 0.0005;
+      const sp = 0.03 + Math.min(Math.abs(velocity) * 0.06, 1.4);
+      for (let i = 0; i < SN; i++) { sPos[i * 3 + 2] += sp; if (sPos[i * 3 + 2] > 8) resetStar(i, -34); }
+      sGeo.attributes.position.needsUpdate = true;
+      stars.rotation.z = state.p * Math.PI * .6 + time * .02;
+      auroraIn.style.transform = `rotate(${state.p * 120}deg) scale(${1 + Math.min(Math.abs(velocity) * .01, .25)})`;
       pts.rotation.y = rotY + smouse.x * .4;
       pts.rotation.x = -smouse.y * .3 + Math.sin(time * .2) * .1;
       pts.rotation.z = state.p * Math.PI * .5;
@@ -340,9 +428,26 @@
         .to(el, { scale: .94, opacity: .25, duration: 1.2, ease: 'none' }, '+=.5');
     });
 
+    // crossing ribbons: clone each marquee into a second band going the other way
+    $$('.marquee').forEach(m => {
+      const wrap = document.createElement('div');
+      wrap.className = 'ribbons';
+      m.parentNode.insertBefore(wrap, m);
+      wrap.appendChild(m);
+      const alt = m.cloneNode(true);
+      alt.classList.add('alt');
+      const at = $('.marquee-track', alt);
+      at.dataset.dir = at.dataset.dir === '-1' ? '1' : '-1';
+      wrap.appendChild(alt);
+      gsap.set(alt, { yPercent: -50 });
+      const st = { trigger: wrap, start: 'top bottom', end: 'bottom top', scrub: true };
+      gsap.fromTo(m, { rotate: -15 }, { rotate: 5, ease: 'none', scrollTrigger: st });
+      gsap.fromTo(alt, { rotate: 16 }, { rotate: -9, ease: 'none', scrollTrigger: { ...st } });
+    });
+
     // velocity marquees
     $$('.marquee-track').forEach((track, idx) => {
-      track.innerHTML += track.innerHTML; // duplicate for loop
+      track.innerHTML = track.innerHTML.repeat(4); // long enough to loop on any screen
       const dir = track.dataset.dir === '-1' ? -1 : 1;
       let x = 0, skew = 0;
       gsap.ticker.add(() => {
