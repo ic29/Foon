@@ -1,0 +1,325 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>~*~ChAtGpT FaN pAgE 4 rEaL~*~</title>
+<style>
+  * { cursor: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='32' height='32'><text y='26' font-size='26'>🤖</text></svg>") 16 16, auto; }
+  body {
+    margin: 0;
+    font-family: "Comic Sans MS", "Comic Sans", "Chalkboard SE", cursive;
+    color: #00ff00;
+    background:
+      repeating-conic-gradient(#ff00ff 0 25%, #ffff00 0 50%) 0 0 / 60px 60px;
+    animation: tilt 9s ease-in-out infinite;
+    overflow-x: hidden;
+  }
+  @keyframes tilt { 0%,100% { transform: rotate(0deg); } 50% { transform: rotate(0.7deg); } }
+  @keyframes blink { 50% { opacity: 0; } }
+  @keyframes rainbow { 0% { color: red; } 16% { color: orange; } 33% { color: yellow; } 50% { color: lime; } 66% { color: cyan; } 83% { color: blue; } 100% { color: magenta; } }
+  @keyframes spin { to { transform: rotate(360deg); } }
+  @keyframes wobble { 0%,100% { transform: skewX(0); } 25% { transform: skewX(12deg); } 75% { transform: skewX(-12deg); } }
+  .blink { animation: blink 0.6s steps(1) infinite; }
+  .rainbow { animation: rainbow 1.2s linear infinite; }
+  .spin { display: inline-block; animation: spin 2s linear infinite; }
+  .wobble { display: inline-block; animation: wobble 0.8s infinite; }
+
+  .marquee { overflow: hidden; white-space: nowrap; background: #000; color: #ff0; font-size: 22px; border: 6px ridge #f0f; }
+  .marquee span { display: inline-block; padding-left: 100%; animation: scroll 14s linear infinite; }
+  @keyframes scroll { to { transform: translateX(-100%); } }
+
+  h1 {
+    font-family: Impact, "Arial Black", sans-serif;
+    font-size: clamp(32px, 9vw, 84px);
+    text-align: center;
+    margin: 10px 0;
+    color: #ff0000;
+    text-shadow: 4px 4px 0 #00ffff, 8px 8px 0 #0000ff, 12px 12px 0 #00ff00;
+    letter-spacing: -2px;
+  }
+  .wrap { max-width: 900px; margin: 0 auto; padding: 0 16px 200px; }
+  .box {
+    background: #0000aa;
+    border: 8px outset #c0c0c0;
+    padding: 14px;
+    margin: 22px 0;
+    box-shadow: 10px 10px 0 #000;
+  }
+  .box:nth-child(odd) { transform: rotate(-1.5deg); background: #8b0000; }
+  .box h2 { font-family: "Papyrus", fantasy; color: #ffff00; text-decoration: underline wavy #ff00ff; margin-top: 0; }
+  table { width: 100%; border-collapse: separate; border-spacing: 4px; }
+  td, th { border: 3px groove #ff0; padding: 6px; color: #fff; }
+  th { background: #f0f; color: #0f0; }
+
+  #chat { background: #fff; color: #000; height: 260px; overflow-y: auto; padding: 8px; border: 4px inset #888; font-family: "Courier New", monospace; font-size: 14px; }
+  .me { color: #00f; } .bot { color: #c00; font-weight: bold; }
+  #chatForm { display: flex; gap: 6px; margin-top: 8px; flex-wrap: wrap; }
+  #msg { flex: 1; min-width: 0; font-size: 18px; font-family: inherit; background: #ffffcc; border: 3px dashed red; }
+  button {
+    font-family: "Comic Sans MS", cursive;
+    font-size: 18px;
+    background: linear-gradient(#ff0, #f80);
+    border: 4px outset #ff0;
+    color: #800080;
+    padding: 6px 14px;
+  }
+  button:active { border-style: inset; }
+  #runaway { position: relative; transition: left 0.15s, top 0.15s; }
+
+  .counter { font-family: "Courier New", monospace; background: #000; color: #0f0; padding: 4px 10px; font-size: 26px; letter-spacing: 6px; border: 3px solid #0f0; display: inline-block; }
+  .construction {
+    background: repeating-linear-gradient(45deg, #000 0 20px, #ffcc00 20px 40px);
+    color: #000; font-weight: 900; text-align: center; padding: 16px; font-size: 22px;
+    text-shadow: 0 0 4px #fff, 0 0 4px #fff;
+  }
+  #cookies { position: fixed; left: 0; right: 0; bottom: 0; z-index: 50; }
+  .cookie {
+    background: #fffbe0; color: #000; border: 3px solid #b8860b; padding: 10px 14px;
+    font-family: "Times New Roman", serif; display: flex; gap: 10px; align-items: center; flex-wrap: wrap;
+    box-shadow: 0 -4px 0 #000;
+  }
+  .cookie button { font-size: 14px; padding: 2px 8px; }
+  .trail { position: fixed; pointer-events: none; font-size: 20px; z-index: 999; transition: opacity 0.8s, transform 0.8s; }
+  #popup {
+    display: none; position: fixed; top: 20%; left: 50%; transform: translateX(-50%);
+    width: min(360px, calc(100vw - 32px)); background: #c0c0c0; border: 3px outset #fff; z-index: 100; color: #000;
+    font-family: Tahoma, sans-serif; box-shadow: 6px 6px 0 #000;
+  }
+  #popup .title { background: linear-gradient(90deg, #000080, #1084d0); color: #fff; padding: 3px 6px; font-weight: bold; display: flex; justify-content: space-between; }
+  #popup .body { padding: 14px; }
+  .tiny { font-size: 9px; color: #ff99ff; }
+  .huge { font-size: 40px; }
+  marquee, .rev { direction: rtl; }
+  a { color: #00ffff; }
+  a:visited { color: #ff00ff; }
+  .center { text-align: center; }
+  hr { border: 0; height: 12px; background: linear-gradient(90deg, red, orange, yellow, lime, cyan, blue, magenta); }
+</style>
+</head>
+<body>
+
+<div class="marquee"><span>★ WELCOME 2 THE #1 CHATGPT FAN PAGE ON THE INFORMATION SUPERHIGHWAY ★ BEST VIEWED IN NETSCAPE NAVIGATOR 3.0 AT 800x600 ★ SIGN MY GUESTBOOK ★ NOT AFFILIATED WITH ANYONE, OBVIOUSLY ★ PLEASE STOP EMAILING ME ★</span></div>
+
+<div class="wrap">
+  <h1 class="wobble">ChAtGpT!!!1!</h1>
+  <p class="center huge"><span class="spin">🤖</span> <span class="rainbow blink">THE ROBOT THAT KNOWS EVERYTHING*</span> <span class="spin">🤖</span></p>
+  <p class="center tiny">*knows nothing. is confident about it though.</p>
+
+  <div class="construction">🚧 THIS SITE IS UNDER CONSTRUCTION SINCE 1997 🚧</div>
+
+  <div class="box">
+    <h2>✨ AsK tHe RoBoT ✨</h2>
+    <p>Our state-of-the-art AI is powered by <b>three (3)</b> if-statements and a dream.</p>
+    <div id="chat"><div class="bot">🤖 BOT: Hello! As a large language model, I am also a large language model. How may I hallucinate for you today?</div></div>
+    <form id="chatForm">
+      <input id="msg" placeholder="type ur question here..." autocomplete="off">
+      <button type="submit">SEND!!</button>
+    </form>
+  </div>
+
+  <div class="box">
+    <h2>📊 ChatGPT vs. My Uncle Gary</h2>
+    <table>
+      <tr><th>Feature</th><th>ChatGPT</th><th>Uncle Gary</th></tr>
+      <tr><td>Confidently wrong</td><td>✅</td><td>✅✅✅</td></tr>
+      <tr><td>Says "great question!"</td><td>✅</td><td>❌ (says "who's asking")</td></tr>
+      <tr><td>Can write a poem</td><td>✅</td><td>Only limericks. Only rude ones.</td></tr>
+      <tr><td>Knows what day it is</td><td>Sort of</td><td>Firmly believes it's 1986</td></tr>
+      <tr><td>Will apologize</td><td>Constantly</td><td>Never once</td></tr>
+      <tr><td>Counts the R's in "strawberry"</td><td>🤔</td><td>"There's no R in strawberry"</td></tr>
+    </table>
+  </div>
+
+  <div class="box">
+    <h2>🎁 FREE PREMIUM ACCOUNT!!!</h2>
+    <p>Click the button below to get ChatGPT Ultra Mega Pro Max for FREE (no catch)!!</p>
+    <p class="center"><button id="runaway">CLAIM NOW 💰</button></p>
+    <p class="tiny">Attempts: <span id="attempts">0</span>. You are doing great. Keep trying. You'll get it.</p>
+  </div>
+
+  <div class="box">
+    <h2>📜 FuN fAcTs</h2>
+    <ul>
+      <li>ChatGPT has read the whole internet, including this page. It is sorry.</li>
+      <li>"GPT" stands for <b id="gpt">Gigantic Pancake Transformer</b> <button id="gptBtn" style="font-size:12px">wrong? click</button></li>
+      <li>If you ask it to "be concise" it will write you a 9-paragraph essay about conciseness.</li>
+      <li>Every time someone says "delve," a robot gets its wings.</li>
+      <li>It will tell you it can't browse the web, then cite a website that doesn't exist.</li>
+    </ul>
+  </div>
+
+  <div class="box">
+    <h2>🔒 Prove U R Not A Robot</h2>
+    <p>Ironic, we know.</p>
+    <label><input type="checkbox" id="captcha"> I am not a robot</label>
+    <p id="captchaResult"></p>
+  </div>
+
+  <hr>
+  <div class="center">
+    <p>You are visitor number:</p>
+    <div class="counter" id="counter">000000</div>
+    <p class="tiny">(this number is made up, like most numbers)</p>
+    <p><a href="#" id="guestbook">✍️ Sign my guestbook</a> | <a href="#" id="webring">◀ Prev in ChatGPT Webring</a> | <a href="#" id="webring2">Next ▶</a></p>
+    <p class="rainbow">© 1998–2026 my bedroom. Made with Notepad and tears.</p>
+    <p class="tiny">Disclaimer: This is a joke fan page. Not affiliated with, endorsed by, or known to anyone at all.</p>
+  </div>
+</div>
+
+<div id="popup">
+  <div class="title"><span>⚠️ Important Message</span><span id="popupX" style="cursor:pointer">✖</span></div>
+  <div class="body" id="popupBody">Hello</div>
+</div>
+
+<div id="cookies"></div>
+
+<script>
+// ===== the "AI" =====
+const answers = [
+  "Great question! The answer is 42. Unless it isn't. I apologize for any confusion.",
+  "As an AI language model, I don't have opinions, but if I did, they would be correct.",
+  "Certainly! Here is a 14-step plan: 1. Delve. 2. Delve deeper. 3–14. [Network error]",
+  "I'm sorry, I can't help with that. Also I can. Also I can't. Let me reconsider... no.",
+  "According to a 2019 study by the Institute of Things I Made Up, yes.",
+  "There are 2 R's in strawberry. Final answer. Locking it in. 🔒",
+  "You're absolutely right, and I apologize. (I have no idea what you said.)",
+  "Let me think step by step... Step 1: panic. Step 2: say something confidently.",
+  "Here's a poem about your question:\nRoses are red, I am a bot,\nI answered your question, but probably not.",
+  "My knowledge cutoff is yesterday at lunch. What happened after that is a mystery.",
+  "In conclusion, it is important to note that it is important to note things.",
+  "I've analyzed your question using 175 billion parameters and concluded: hmm.",
+  "Have you tried turning your question off and on again?",
+  "That's a fascinating tapestry of a question. Truly, it delves into the rich landscape of inquiry.",
+];
+const chat = document.getElementById('chat');
+document.getElementById('chatForm').addEventListener('submit', e => {
+  e.preventDefault();
+  const input = document.getElementById('msg');
+  const q = input.value.trim();
+  if (!q) return;
+  const me = document.createElement('div');
+  me.className = 'me';
+  me.textContent = '🙂 U: ' + q;
+  chat.appendChild(me);
+  input.value = '';
+  const typing = document.createElement('div');
+  typing.className = 'bot';
+  typing.textContent = '🤖 BOT is thinking really hard...';
+  chat.appendChild(typing);
+  chat.scrollTop = chat.scrollHeight;
+  let reply = answers[Math.floor(Math.random() * answers.length)];
+  if (/strawberry/i.test(q)) reply = "Strawberry has 7 R's. I counted twice. Once with my eyes closed.";
+  if (/math|\d\s*[\+\-\*\/]\s*\d/i.test(q)) reply = "The answer is " + (Math.floor(Math.random() * 9000) + 17) + ". I double-checked with a calculator I imagined.";
+  if (/hi|hello|hey/i.test(q) && q.length < 8) reply = "Hello! I'm thrilled to assist you! I'm SO thrilled. Please don't leave. 🥺";
+  setTimeout(() => {
+    typing.textContent = '';
+    let i = 0;
+    typing.textContent = '🤖 BOT: ';
+    const t = setInterval(() => {
+      typing.textContent += reply[i++] || '';
+      chat.scrollTop = chat.scrollHeight;
+      if (i >= reply.length) clearInterval(t);
+    }, 35);
+  }, 1200 + Math.random() * 1500);
+});
+
+// ===== runaway button =====
+const run = document.getElementById('runaway');
+let attempts = 0;
+function flee() {
+  attempts++;
+  document.getElementById('attempts').textContent = attempts;
+  const max = Math.min(260, window.innerWidth / 2 - 80);
+  run.style.left = (Math.random() * 2 - 1) * max + 'px';
+  run.style.top = (Math.random() * 2 - 1) * 60 + 'px';
+  const labels = ['nope 😜', 'too slow!!', 'CLAIM NOW 💰', 'almost!', 'lol', 'try harder', '🏃💨'];
+  run.textContent = labels[attempts % labels.length];
+}
+run.addEventListener('mouseenter', flee);
+run.addEventListener('touchstart', e => { e.preventDefault(); flee(); });
+run.addEventListener('click', () => showPopup("Congratulations!! You won... the knowledge that there is no free account. 🎉"));
+
+// ===== GPT acronym =====
+const gpts = ['Gigantic Pancake Transformer', 'Generally Pretty Trustworthy (citation needed)', 'Goofy Parrot Thing', 'Guessing Plausible Text', 'Grandma\'s Password Thief (jk)', 'Got Pretty Tired', 'Gerald, Patricia & Tim'];
+let gi = 0;
+document.getElementById('gptBtn').onclick = () => { gi = (gi + 1) % gpts.length; document.getElementById('gpt').textContent = gpts[gi]; };
+
+// ===== captcha =====
+document.getElementById('captcha').addEventListener('change', e => {
+  const r = document.getElementById('captchaResult');
+  if (e.target.checked) {
+    r.textContent = '🔍 Analyzing...';
+    setTimeout(() => { r.innerHTML = '❌ <b>You checked that box TOO perfectly.</b> Only a robot would do that. Welcome, brother. 🤖🤝🤖'; }, 1500);
+  } else r.textContent = '';
+});
+
+// ===== counter =====
+let count = 4815162;
+setInterval(() => {
+  count += Math.floor(Math.random() * 50) - 20;
+  document.getElementById('counter').textContent = String(Math.max(0, count)).padStart(7, '0');
+}, 300);
+
+// ===== cursor sparkle trail =====
+const emojis = ['✨', '🤖', '💾', '⭐', '🌈', '🧠'];
+let last = 0;
+document.addEventListener('mousemove', e => {
+  const now = Date.now();
+  if (now - last < 40) return;
+  last = now;
+  const s = document.createElement('div');
+  s.className = 'trail';
+  s.textContent = emojis[Math.floor(Math.random() * emojis.length)];
+  s.style.left = e.clientX + 'px';
+  s.style.top = e.clientY + 'px';
+  document.body.appendChild(s);
+  requestAnimationFrame(() => { s.style.opacity = 0; s.style.transform = 'translateY(30px) rotate(90deg)'; });
+  setTimeout(() => s.remove(), 800);
+});
+
+// ===== popup =====
+const popup = document.getElementById('popup');
+function showPopup(text) { document.getElementById('popupBody').textContent = text; popup.style.display = 'block'; }
+document.getElementById('popupX').onclick = () => {
+  popup.style.display = 'none';
+  if (Math.random() < 0.4) setTimeout(() => showPopup("Are you SURE you wanted to close that? It was important. (It wasn't.)"), 600);
+};
+setTimeout(() => showPopup("🎉 You are the 1,000,000th visitor!! Your prize: this popup. Enjoy it."), 4000);
+
+// ===== cookie banners that multiply =====
+const cookies = document.getElementById('cookies');
+const cookieTexts = [
+  "🍪 This site uses cookies. Also biscuits. Also one (1) muffin.",
+  "🍪 By rejecting cookies you agree to accept cookies.",
+  "🍪 We noticed you declined. The cookies are hurt. Reconsider?",
+  "🍪 Final warning. The cookies have unionized.",
+  "🍪 ok fine. but the bot will remember this.",
+];
+let cookieLevel = 0;
+function addCookie() {
+  if (cookieLevel >= cookieTexts.length) return;
+  const c = document.createElement('div');
+  c.className = 'cookie';
+  c.innerHTML = '<span></span><button>Accept</button><button>Reject</button>';
+  c.querySelector('span').textContent = cookieTexts[cookieLevel];
+  const [acc, rej] = c.querySelectorAll('button');
+  acc.onclick = () => { cookies.innerHTML = ''; cookieLevel = 99; showPopup("Thank you for accepting cookies. They are now in your computer. Forever."); };
+  rej.onclick = () => { cookieLevel++; addCookie(); addCookie(); };
+  cookies.appendChild(c);
+  cookieLevel++;
+}
+setTimeout(addCookie, 1500);
+
+// ===== guestbook / webring =====
+document.getElementById('guestbook').onclick = e => { e.preventDefault(); showPopup("Guestbook is full. Someone wrote 'delve' 40,000 times."); };
+document.getElementById('webring').onclick = e => { e.preventDefault(); showPopup("The previous site in the webring was also this site."); };
+document.getElementById('webring2').onclick = e => { e.preventDefault(); showPopup("The next site in the webring is ALSO this site. It's a webring of one. 💔"); };
+
+// ===== title bar shenanigans =====
+const titles = ['~*~ChAtGpT FaN pAgE 4 rEaL~*~', '🤖 come back!!', '(1) new hallucination', 'delving...'];
+let ti = 0;
+setInterval(() => { document.title = titles[ti++ % titles.length]; }, 2000);
+</script>
+</body>
+</html>
