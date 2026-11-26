@@ -79,9 +79,6 @@ main { position: relative; z-index: 2; }
 .loader .count { font-family: var(--f-display); font-size: clamp(80px, 22vw, 320px); color: var(--head); line-height: .8; letter-spacing: -.06em; align-self: flex-end; font-weight: 500; }
 .loader .bar { height: 1px; background: var(--line); position: relative; overflow: hidden; }
 .loader .bar i { position: absolute; inset: 0; background: var(--accent); transform-origin: left; transform: scaleX(0); }
-.curtain { position: fixed; inset: 0; z-index: 160; pointer-events: none; display: grid; grid-template-columns: repeat(5, 1fr); }
-.curtain i { background: var(--accent); transform: scaleY(0); transform-origin: bottom; }
-.curtain i:nth-child(even) { background: #2a1f1a; }
 
 /* ============ nav ============ */
 .nav {
@@ -374,3 +371,26 @@ footer { display: flex; justify-content: space-between; gap: 16px; flex-wrap: wr
 
 /* legibility over the particle field */
 .hero-foot p, .phero .lede, .manifesto p, .split-right p, .hpanel p { text-shadow: 0 1px 14px var(--bg), 0 0 2px var(--bg); }
+
+/* ============ warp page transition ============ */
+.pt { position: fixed; inset: 0; z-index: 160; pointer-events: none; visibility: hidden; }
+.pt i { position: absolute; inset: 0; clip-path: circle(0px at 50% 50%); }
+.pt .o { background: var(--accent); }
+.pt .k { background: var(--bg); }
+.pt.masked {
+  -webkit-mask-image: radial-gradient(circle at 50% 50%, transparent var(--r, 0px), #000 calc(var(--r, 0px) + 2px));
+  mask-image: radial-gradient(circle at 50% 50%, transparent var(--r, 0px), #000 calc(var(--r, 0px) + 2px));
+}
+.pt-lines { position: fixed; inset: 0; width: 100%; height: 100%; z-index: 165; pointer-events: none; }
+.pt-title {
+  position: fixed; inset: 0; z-index: 170; pointer-events: none; visibility: hidden;
+  display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center;
+  padding: 0 max(16px, var(--gutter));
+}
+.pt-title .mono { color: var(--accent-soft); margin-bottom: 18px; }
+.pt-title h2 {
+  font-size: clamp(52px, 13vw, 210px); letter-spacing: -.06em; line-height: .9; transform: skewX(-7deg);
+  text-shadow: -.04em 0 0 #d97757b3, .04em 0 0 #e8a68a59; text-wrap: balance;
+}
+.pt-title h2 .pw { display: inline-block; white-space: nowrap; }
+.pt-title h2 .pc { display: inline-block; will-change: transform, filter, opacity; }
