@@ -299,6 +299,10 @@
     }
   }
 
+  // pinned sections must be measured top-to-bottom, or later pins ignore earlier pin spacing
+  const tops = $$('main > *');
+  const prio = el => 10000 - tops.indexOf(el.closest('main > *'));
+
   function modules() {
     // split headings on scroll
     $$('[data-split="scroll"]').forEach(el => {
@@ -331,7 +335,7 @@
     $$('[data-words]').forEach(el => {
       const words = splitWords(el);
       const sec = el.closest('section');
-      gsap.timeline({ scrollTrigger: { trigger: sec, start: 'top top', end: '+=180%', scrub: .6, pin: true } })
+      gsap.timeline({ scrollTrigger: { trigger: sec, start: 'top top', end: '+=180%', scrub: .6, pin: true, refreshPriority: prio(sec) } })
         .to(words, { opacity: 1, stagger: .1, ease: 'none' })
         .to(el, { scale: .94, opacity: .25, duration: 1.2, ease: 'none' }, '+=.5');
     });
@@ -354,7 +358,7 @@
     $$('.hscroll').forEach(sec => {
       const track = $('.hscroll-track', sec);
       const dist = () => track.scrollWidth - innerWidth;
-      const tween = gsap.to(track, { x: () => -dist(), ease: 'none', scrollTrigger: { trigger: sec, start: 'top top', end: () => '+=' + dist(), pin: true, scrub: .8, invalidateOnRefresh: true } });
+      const tween = gsap.to(track, { x: () => -dist(), ease: 'none', scrollTrigger: { trigger: sec, start: 'top top', end: () => '+=' + dist(), pin: true, scrub: .8, invalidateOnRefresh: true, refreshPriority: prio(sec) } });
       $$('.hpanel', sec).forEach(p => {
         gsap.from(p, { rotate: 6, y: 120, scale: .9, opacity: .3, ease: 'none', scrollTrigger: { trigger: p, containerAnimation: tween, start: 'left right', end: 'left 45%', scrub: true } });
         const big = $('.big', p);
@@ -376,7 +380,7 @@
     // zoom-through text
     $$('.zoom').forEach(sec => {
       const h = $('h2', sec);
-      gsap.timeline({ scrollTrigger: { trigger: sec, start: 'top top', end: '+=220%', pin: true, scrub: 1 } })
+      gsap.timeline({ scrollTrigger: { trigger: sec, start: 'top top', end: '+=220%', pin: true, scrub: 1, refreshPriority: prio(sec) } })
         .fromTo(h, { scale: .3, opacity: 0, letterSpacing: '.2em' }, { scale: 1, opacity: 1, letterSpacing: '-.07em', ease: 'power2.out', duration: 1 })
         .to(h, { scale: 40, ease: 'power3.in', duration: 1.6, transformOrigin: h.dataset.origin || '50% 50%' })
         .to(h, { opacity: 0, duration: .3 }, '-=.3');
@@ -397,7 +401,7 @@
         body.innerHTML = html + '<span class="caret"></span>';
       };
       render(0);
-      ScrollTrigger.create({ trigger: sec, start: 'top top', end: '+=250%', pin: true, scrub: true, onUpdate: s => render(Math.round(s.progress * full.length * 1.05)) });
+      ScrollTrigger.create({ trigger: sec, start: 'top top', end: '+=250%', pin: true, scrub: true, refreshPriority: prio(sec), onUpdate: s => render(Math.round(s.progress * full.length * 1.05)) });
     });
 
     // 3D ring carousel
@@ -405,7 +409,7 @@
       const ring = $('.ring3d', sec), cs = $$('.c', ring), n = cs.length;
       const R = Math.max(340, Math.min(innerWidth * .42, 620));
       cs.forEach((c, i) => { c.style.transform = `rotateY(${i * 360 / n}deg) translateZ(${R}px)`; });
-      gsap.timeline({ scrollTrigger: { trigger: sec, start: 'top top', end: '+=300%', pin: true, scrub: 1 } })
+      gsap.timeline({ scrollTrigger: { trigger: sec, start: 'top top', end: '+=300%', pin: true, scrub: 1, refreshPriority: prio(sec) } })
         .fromTo(ring, { rotateY: 0, rotateX: -14, scale: .6 }, { rotateY: -360, rotateX: 10, scale: 1, ease: 'none' });
     });
 
@@ -467,6 +471,7 @@
       gsap.from(ch, { yPercent: 120, stagger: .03, ease: 'none', scrollTrigger: { trigger: h, start: 'top bottom', end: 'top 50%', scrub: true } });
     });
 
+    ScrollTrigger.sort(); // pins were created out of DOM order: measure top-to-bottom
     ScrollTrigger.refresh();
   }
 
