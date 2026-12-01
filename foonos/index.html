@@ -5,186 +5,1138 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>FoonOS Terminal</title>
 <style>
-  :root { --bg:#000; --fg:#fff; --dim:#aaa; --ok:#5f5; --accent:#f5f; --err:#f66; }
+  :root { --bg:#000; --fg:#fff; --dim:#999; --ok:#5f5; --kw:#f5f; --str:#ff5; --num:#5ff; --cmt:#777; --fnc:#59f; }
   html, body { margin:0; height:100%; background:var(--bg); color:var(--fg); }
-  body { font:16px/1.35 "Courier New", ui-monospace, monospace; }
+  body { font:16px/20px "Courier New", ui-monospace, monospace; }
   #term { box-sizing:border-box; height:100%; padding:12px 16px; overflow-y:auto; white-space:pre-wrap; word-break:break-word; cursor:text; }
-  .p { color:var(--ok); } .a { color:var(--accent); } .e { color:var(--err); } .d { color:var(--dim); }
-  #line { display:inline; } #cur { background:var(--fg); animation:b 1s steps(1) infinite; }
-  @keyframes b { 50% { background:transparent; } }
-  #kb { position:fixed; opacity:0; left:0; bottom:0; width:1px; height:1px; border:0; }
+  #inrow[hidden], #ed[hidden] { display:none; }
+  #prompt { color:var(--ok); }
+  .cur { background:var(--fg); color:var(--bg); }
+  #cur { animation:blink 1s steps(1) infinite; }
+  @keyframes blink { 50% { background:transparent; } }
+  #kb { position:fixed; opacity:0; left:0; bottom:0; width:1px; height:1px; border:0; padding:0; }
+  #ed { position:fixed; inset:0; background:var(--bg); display:flex; flex-direction:column; }
+  #edBody { flex:1; overflow:hidden; padding:8px 16px 0; white-space:pre; }
+  #edStatus { background:var(--fg); color:var(--bg); padding:0 16px; white-space:pre; overflow:hidden; }
+  #edCmd { padding:0 16px; white-space:pre; min-height:20px; overflow:hidden; }
+  .ln { color:var(--dim); } .tl { color:#55f; }
+  .hk { color:var(--kw); } .hs { color:var(--str); } .hn { color:var(--num); } .hc { color:var(--cmt); } .hf { color:var(--fnc); }
+  #esc { position:fixed; top:8px; right:16px; background:#222; color:var(--fg); border:1px solid #555; font:inherit; padding:2px 10px; border-radius:4px; }
 </style>
 </head>
 <body>
-<div id="term"><div id="out"></div><span id="prompt" class="p"></span><span id="line"></span><span id="cur">&nbsp;</span></div>
+<div id="term"><div id="out"></div><div id="inrow" hidden><span id="prompt"></span><span id="line"></span><span id="cur" class="cur">&nbsp;</span></div></div>
+<div id="ed" hidden><div id="edBody"></div><div id="edStatus"></div><div id="edCmd"></div><button id="esc" type="button">ESC</button></div>
 <input id="kb" autocomplete="off" autocapitalize="off" spellcheck="false" aria-label="terminal input">
+
+<!-- ===================== Files the sandbox starts with ===================== -->
+<script type="text/purr" data-path="/system/shell.purr">
+# ============================================================
+#  FoonOS shell -- written in Purr, FoonOS's own language.
+#  The whole userland of the OS lives right here. Edit it live:
+#      vi /system/shell.purr      then type      reboot
+#  Break it? The kernel boots safe mode. Not that I'd worry. Hmph.
+# ============================================================
+
+let VERSION = "0.2"
+let cmds = {}
+let info = {}
+
+fn cmd(name, help, f) {
+  cmds[name] = f
+  info[name] = help
+}
+
+fn pad(s, n) {
+  while len(s) < n { s = s + " " }
+  return s
+}
+
+fn need(a, n, usage) {
+  if len(a) < n {
+    printc("red", "usage: " + usage)
+    return false
+  }
+  return true
+}
+
+cmd("help", "this list", fn(a) {
+  print("Commands (don't make me repeat myself, baka):")
+  for name in keys(cmds) {
+    print("  " + pad(name, 10) + info[name])
+  }
+  let progs = fs_list("/bin")
+  if progs != nil and len(progs) > 0 {
+    print("Programs in /bin: " + join(progs, "  "))
+  }
+  print("Learn Purr: cat /docs/purr.txt     Start here: cat /home/readme.txt")
+})
+
+cmd("echo", "say something", fn(a) { print(join(a, " ")) })
+cmd("clear", "wipe the screen", fn(a) { clear() })
+
+cmd("color", "text color: " + join(colors(), " "), fn(a) {
+  if not need(a, 1, "color <name>") { return }
+  if not color(a[0]) { printc("red", "Pick a real color: " + join(colors(), ", ")) }
+})
+
+cmd("pwd", "where am I", fn(a) { print(getcwd()) })
+
+cmd("ls", "list files", fn(a) {
+  let p = "."
+  if len(a) > 0 { p = a[0] }
+  let names = fs_list(p)
+  if names == nil {
+    printc("red", "ls: no such directory: " + p)
+    return
+  }
+  if len(names) == 0 {
+    printc("gray", "(empty... like my patience)")
+    return
+  }
+  let shown = []
+  for n in names {
+    if fs_isdir(p + "/" + n) { push(shown, n + "/") } else { push(shown, n) }
+  }
+  print(join(shown, "  "))
+})
+
+cmd("cd", "change directory", fn(a) {
+  let p = "/home"
+  if len(a) > 0 { p = a[0] }
+  if not chdir(p) { printc("red", "cd: not a directory, baka") }
+})
+
+cmd("mkdir", "make a directory", fn(a) {
+  if not need(a, 1, "mkdir <dir>") { return }
+  if not fs_mkdir(a[0]) { printc("red", "mkdir: already exists, or the parent is missing") }
+})
+
+cmd("touch", "make an empty file", fn(a) {
+  if not need(a, 1, "touch <file>") { return }
+  if not fs_exists(a[0]) {
+    if not fs_write(a[0], "") { printc("red", "touch: can't create that") }
+  }
+})
+
+cmd("cat", "show a file", fn(a) {
+  if not need(a, 1, "cat <file>") { return }
+  if fs_isdir(a[0]) {
+    printc("red", "cat: that's a directory, nya")
+    return
+  }
+  let t = fs_read(a[0])
+  if t == nil {
+    printc("red", "cat: no such file")
+    return
+  }
+  if endswith(t, "\n") { t = slice(t, 0, len(t) - 1) }
+  print(t)
+})
+
+cmd("write", "write <file> <text> (overwrites)", fn(a) {
+  if not need(a, 1, "write <file> <text>") { return }
+  if not fs_write(a[0], join(slice(a, 1), " ") + "\n") { printc("red", "write: can't write there") }
+})
+
+cmd("append", "append <file> <text>", fn(a) {
+  if not need(a, 1, "append <file> <text>") { return }
+  let old = fs_read(a[0])
+  if old == nil { old = "" }
+  if not fs_write(a[0], old + join(slice(a, 1), " ") + "\n") { printc("red", "append: can't write there") }
+})
+
+cmd("rm", "delete a file or directory", fn(a) {
+  if not need(a, 1, "rm <path>") { return }
+  if not fs_rm(a[0]) { printc("red", "rm: can't remove that (and NOT the root, are you crazy?!)") }
+})
+
+fn walk(p, pre) {
+  for n in fs_list(p) {
+    let child = p + "/" + n
+    if fs_isdir(child) {
+      printc("cyan", pre + n + "/")
+      walk(child, pre + "  ")
+    } else {
+      print(pre + n)
+    }
+  }
+}
+
+cmd("tree", "show every file", fn(a) {
+  let p = "/"
+  if len(a) > 0 { p = a[0] }
+  if not fs_isdir(p) {
+    printc("red", "tree: not a directory")
+    return
+  }
+  printc("cyan", p)
+  walk(p, "  ")
+})
+
+cmd("vi", "edit a file, vim style", fn(a) {
+  if not need(a, 1, "vi <file>") { return }
+  edit(a[0])
+})
+
+cmd("run", "run a Purr program", fn(a) {
+  if not need(a, 1, "run <file.purr> [args]") { return }
+  run(a[0], slice(a, 1))
+})
+
+cmd("purr", "interactive Purr prompt", fn(a) {
+  printc("pink", "Purr " + VERSION + " REPL. Type 'exit' to leave. N-not that I want you to leave...")
+  while true {
+    let src = input(">>> ")
+    if trim(src) == "exit" { break }
+    let v = exec(src)
+    if v != nil { print(repr(v)) }
+  }
+})
+
+cmd("calc", "math, e.g. calc (2+3)*4", fn(a) {
+  if not need(a, 1, "calc <expression>") { return }
+  print(repr(eval(join(a, " "))))
+})
+
+cmd("date", "current time", fn(a) { print(now()) })
+
+cmd("about", "about FoonOS", fn(a) {
+  print("FoonOS " + VERSION + " - a sandbox OS that lives in your browser.")
+  print("Kernel: JavaScript (screen, keyboard, files). Everything else: Purr.")
+  print("This shell is /system/shell.purr. Go read it. ...or don't. Whatever.")
+})
+
+cmd("reset", "wipe the sandbox back to default", fn(a) {
+  let ans = input("Wipe EVERYTHING back to default? (y/n) ")
+  if lower(trim(ans)) == "y" {
+    reset_fs()
+    reboot()
+  }
+  print("Phew. Nothing deleted.")
+})
+
+cmd("reboot", "restart FoonOS", fn(a) { reboot() })
+cmd("halt", "stop the system", fn(a) { halt() })
+
+fn prompt() { return "foon:" + getcwd() + "> " }
+
+fn dispatch(line) {
+  let words = split(line)
+  if len(words) == 0 { return }
+  let name = words[0]
+  let args = slice(words, 1)
+  if has(cmds, name) {
+    let err = try(fn() { cmds[name](args) })
+    if err != nil { printc("red", name + ": " + err) }
+    return
+  }
+  if fs_exists("/bin/" + name + ".purr") {
+    run("/bin/" + name + ".purr", args)
+    return
+  }
+  if endswith(name, ".purr") and fs_exists(name) {
+    run(name, args)
+    return
+  }
+  printc("red", "Unknown command: " + name)
+  print("Type 'help', baka.")
+}
+
+printc("pink", "FoonOS v" + VERSION + "  =^.^=   (this shell is written in Purr)")
+print("W-welcome... it's not like I booted just for you. Type 'help'.")
+print("")
+while true {
+  dispatch(input(prompt()))
+}
+</script>
+<script type="text/purr" data-path="/bin/meow.purr">
+# meow.purr - lives in /bin, so it's a command. Try: meow hello there
+let mood = "nya~"
+if len(args) > 0 { mood = join(args, " ") }
+printc("pink", " /\\_/\\")
+printc("pink", "( o.o )  " + mood)
+printc("pink", " > ^ <")
+</script>
+<script type="text/purr" data-path="/home/hello.purr">
+# hello.purr - your first Purr program. Run it: run hello.purr [your name]
+let name = "stranger"
+if len(args) > 0 { name = join(args, " ") }
+print("Hello, " + name + "! =^.^=")
+print("I-it's not like I was waiting for you to run me or anything...")
+</script>
+<script type="text/purr" data-path="/home/fib.purr">
+# fib.purr - recursion! Run it: run fib.purr 12
+fn fib(n) {
+  if n < 2 { return n }
+  return fib(n - 1) + fib(n - 2)
+}
+
+let count = 10
+if len(args) > 0 { count = num(args[0]) }
+for i in range(count) {
+  print("fib(" + str(i) + ") = " + str(fib(i)))
+}
+</script>
+<script type="text/purr" data-path="/home/guess.purr">
+# guess.purr - a tiny game. Run it: run guess.purr
+let secret = int(random() * 100) + 1
+let tries = 0
+print("I'm thinking of a number from 1 to 100. N-not that I care if you get it.")
+while true {
+  let g = num(input("guess> "))
+  if g == nil {
+    print("That's not a number, baka.")
+    continue
+  }
+  tries = tries + 1
+  if g < secret {
+    print("Higher!")
+  } else if g > secret {
+    print("Lower!")
+  } else {
+    print("Correct in " + str(tries) + " tries! ...hmph, lucky guess.")
+    break
+  }
+}
+</script>
+<script type="text/plain" data-path="/home/readme.txt">
+Welcome to FoonOS 0.2!  =^.^=
+Everything here is a sandbox saved in your browser only.
+
+Try these:
+  ls                       see your files
+  run hello.purr           run a Purr program (or just type: hello.purr)
+  run guess.purr           a tiny game
+  vi hello.purr            edit it (vim keys: i to type, Esc, :wq to save)
+  purr                     an interactive Purr prompt
+  meow hi                  a program that lives in /bin
+  cat /docs/purr.txt       learn the language
+  vi /system/shell.purr    edit the OS itself... if you dare, nya
+</script>
+<script type="text/plain" data-path="/docs/purr.txt">
+PURR - the FoonOS programming language  =^.^=
+(I-it's not like I designed it to be easy for you. It just turned out that way.)
+
+VALUES     numbers 42 3.14   strings "hi" 'hi'   true false nil
+           lists [1, 2, 3]   maps {name: "foon", age: 1}
+VARIABLES  let x = 5        x = x + 1
+MATH       + - * / %   == != < > <= >=   and or not
+           "a" + 1 gives "a1" (strings glue anything)
+IF         if x > 3 { print("big") } else if x == 3 { print("3") } else { print("small") }
+LOOPS      while x > 0 { x = x - 1 }
+           for i in range(5) { print(i) }      for ch in "nya" { print(ch) }
+           break   continue
+FUNCTIONS  fn add(a, b) { return a + b }
+           let sq = fn(x) { return x * x }     (functions are values)
+LISTS      let l = [1, 2]   push(l, 3)   l[0]   l[-1]   len(l)   pop(l)
+MAPS       let m = {}   m.name = "foon"   m["age"] = 1   keys(m)   has(m, "name")
+COMMENTS   # like this
+FALSY      nil, false, 0 and "" -- everything else is true
+
+BUILT-INS
+  print(...)  printc(color, ...)  input(prompt)  clear()  color(name)  colors()
+  len push pop insert slice split join str repr num int round abs sqrt
+  random range keys has del type upper lower trim contains
+  startswith endswith replace indexof chr ord
+  error(msg)   try(fn)  -> nil, or the error message
+  eval(expr_string)    exec(code_string)
+  sleep(ms)  now()  time()
+FILES      fs_read fs_write fs_list fs_mkdir fs_rm fs_exists fs_isdir chdir getcwd
+SYSTEM     edit(path)  run(path, args)  reboot()  halt()  reset_fs()
+PROGRAMS   a program gets its command-line words in the list: args
+           save a file as /bin/NAME.purr and it becomes the command NAME
+           Ctrl+C stops a runaway program
+
+THE VI EDITOR
+  NORMAL   h j k l / arrows move   w b words   0 $ line ends   gg G top/bottom
+           i a I A o O insert       x delete char   dd cut line   yy copy line
+           p P paste   u undo   :  command
+  INSERT   type normally, Esc (or the ESC button) to go back to NORMAL
+  :w save   :q quit   :q! quit without saving   :wq save+quit   :w NAME   :NUMBER
+
+THE OS ITSELF
+  /system/shell.purr is the whole FoonOS shell, written in Purr.
+  Edit it with  vi /system/shell.purr  and then type  reboot.
+  If you break it, the kernel boots safe mode with the original. You're welcome, hmph.
+</script>
+
 <script>
-// FoonOS in the browser. A sandbox! Everything lives in YOUR browser only, so break whatever you want, nya~
-const out = document.getElementById('out'), lineEl = document.getElementById('line'),
-      promptEl = document.getElementById('prompt'), kb = document.getElementById('kb'), term = document.getElementById('term');
-const KEY = 'foonos-fs-v1';
-let fs, cwd = ['home'], buf = '', hist = [], hi = 0, color = '#fff';
+'use strict';
+// =====================================================================
+//  FoonOS kernel (JavaScript). It only does the boring hardware-ish jobs:
+//  screen, keyboard, files, the vi editor, and the Purr interpreter.
+//  The actual OS (the shell) is written in Purr. I-it's a real OS design, okay?!
+// =====================================================================
+const $ = id => document.getElementById(id);
+const out = $('out'), inrow = $('inrow'), promptEl = $('prompt'), lineEl = $('line'), kb = $('kb'), term = $('term');
+const edEl = $('ed'), edBody = $('edBody'), edStatus = $('edStatus'), edCmd = $('edCmd');
+const COLORS = { white:'#fff', green:'#5f5', pink:'#f5f', cyan:'#5ff', yellow:'#ff5', red:'#f66', blue:'#59f', orange:'#fa5', gray:'#999' };
+const FS_KEY = 'foonos-fs-v2';
+let fs = null, cwd = '/home', textColor = COLORS.white;
 
-function freshFs() {
-  return { t:'d', c:{
-    home:{ t:'d', c:{ 'readme.txt':{ t:'f', d:"Welcome to FoonOS!\nThis is a sandbox. Nothing here touches your real computer.\nTry: ls, cat, mkdir, write, rm... hmph.\n" } } },
-    bin:{ t:'d', c:{} }, tmp:{ t:'d', c:{} } } };
-}
-function load() { try { fs = JSON.parse(localStorage.getItem(KEY)) || freshFs(); } catch { fs = freshFs(); } }
-function save() { try { localStorage.setItem(KEY, JSON.stringify(fs)); } catch {} }
-
-function print(text, cls) {
+function kprint(text, css) {
   const s = document.createElement('span');
-  if (cls) s.className = cls; else s.style.color = color;
-  s.textContent = text + '\n'; out.appendChild(s);
-}
-function render() {
-  promptEl.textContent = `foon:/${cwd.join('/')}> `;
-  lineEl.textContent = buf; lineEl.style.color = color;
+  s.style.color = css || textColor;
+  s.textContent = text + '\n';
+  out.appendChild(s);
+  while (out.childNodes.length > 3000) out.removeChild(out.firstChild);
   term.scrollTop = term.scrollHeight;
 }
 
-// path helpers - I-it's not like I enjoy resolving '..' for you
-function resolve(p) {
-  const parts = p && p.startsWith('/') ? [] : [...cwd];
-  for (const seg of (p || '').split('/')) {
-    if (!seg || seg === '.') continue;
-    if (seg === '..') parts.pop(); else parts.push(seg);
+// ---------------- filesystem (saved in this browser only) ----------------
+function freshFs() {
+  const root = { t:'d', c:{} };
+  for (const el of document.querySelectorAll('script[data-path]')) {
+    const parts = el.dataset.path.split('/').filter(Boolean);
+    let n = root;
+    for (const p of parts.slice(0, -1)) n = n.c[p] ??= { t:'d', c:{} };
+    n.c[parts.at(-1)] = { t:'f', d: el.textContent.replace(/^\n/, '') };
+  }
+  for (const d of ['home', 'bin', 'tmp']) root.c[d] ??= { t:'d', c:{} };
+  return root;
+}
+function fsLoad() { try { fs = JSON.parse(localStorage.getItem(FS_KEY)); } catch { fs = null; } if (!fs || fs.t !== 'd') fs = freshFs(); }
+function fsSave() { try { localStorage.setItem(FS_KEY, JSON.stringify(fs)); } catch {} }
+function norm(p) {
+  p = String(p ?? '');
+  const parts = p.startsWith('/') ? [] : cwd.split('/').filter(Boolean);
+  for (const s of p.split('/')) {
+    if (!s || s === '.') continue;
+    if (s === '..') parts.pop(); else parts.push(s);
   }
   return parts;
 }
-function node(parts) { let n = fs; for (const s of parts) { if (n.t !== 'd' || !n.c[s]) return null; n = n.c[s]; } return n; }
-function parentOf(parts) { const par = node(parts.slice(0, -1)); return par && par.t === 'd' ? par : null; }
-
-const cmds = {
-  help() { print(`Commands (don't make me repeat myself, baka):
-  help              this list
-  echo <text>       say something
-  clear             wipe the screen
-  color <name|#hex> change text color (white, green, pink, cyan, yellow...)
-  ls [dir]          list files        cd <dir>       change directory
-  pwd               where am I        mkdir <dir>    make a directory
-  touch <file>      empty file        cat <file>     show a file
-  write <file> <text>   write text into a file (overwrites)
-  append <file> <text>  add a line to a file
-  rm <path>         delete (dirs too) tree           show everything
-  calc <expr>       arithmetic, e.g. calc (2+3)*4
-  history           past commands     date           current time
-  about             about FoonOS      meow           ...you know
-  reset             wipe the sandbox back to default`); },
-  echo(a) { print(a.join(' ')); },
-  clear() { out.textContent = ''; },
-  color(a) {
-    const names = { white:'#fff', green:'#5f5', pink:'#f5f', cyan:'#5ff', yellow:'#ff5', red:'#f66', blue:'#59f', orange:'#fa5' };
-    const c = names[a[0]] || (/^#[0-9a-f]{3,6}$/i.test(a[0] || '') ? a[0] : null);
-    if (!c) return print('Pick a real color. Like "green". Honestly...', 'e');
-    if (c === '#000' || c === '#000000') return print('Black on black? Are you trying to blind yourself?!', 'e');
-    color = c;
+function fsNode(parts) {
+  let n = fs;
+  for (const s of parts) { if (n.t !== 'd' || !Object.hasOwn(n.c, s)) return null; n = n.c[s]; }
+  return n;
+}
+function fsDir(parts) { const n = fsNode(parts.slice(0, -1)); return n && n.t === 'd' ? n : null; }
+const badName = n => n === '__proto__';
+const FSAPI = {
+  read(p) { const n = fsNode(norm(p)); return n && n.t === 'f' ? n.d : null; },
+  write(p, text) {
+    const parts = norm(p), d = fsDir(parts), name = parts.at(-1);
+    if (!parts.length || !d || badName(name) || (Object.hasOwn(d.c, name) && d.c[name].t === 'd')) return false;
+    d.c[name] = { t:'f', d:String(text) }; fsSave(); return true;
   },
-  pwd() { print('/' + cwd.join('/')); },
-  ls(a) {
-    const n = node(resolve(a[0]));
-    if (!n) return print('ls: no such directory', 'e');
-    if (n.t === 'f') return print(a[0]);
-    const names = Object.keys(n.c).sort().map(k => n.c[k].t === 'd' ? k + '/' : k);
-    print(names.length ? names.join('  ') : '(empty... like my patience)', names.length ? null : 'd');
+  mkdir(p) {
+    const parts = norm(p), d = fsDir(parts), name = parts.at(-1);
+    if (!parts.length || !d || badName(name) || Object.hasOwn(d.c, name)) return false;
+    d.c[name] = { t:'d', c:{} }; fsSave(); return true;
   },
-  cd(a) {
-    const p = resolve(a[0] || '/home'), n = node(p);
-    if (!n || n.t !== 'd') return print('cd: not a directory, baka', 'e');
-    cwd = p;
+  rm(p) {
+    const parts = norm(p);
+    if (!parts.length) return false;                     // not the root. never the root.
+    const d = fsDir(parts);
+    if (!d || !Object.hasOwn(d.c, parts.at(-1))) return false;
+    delete d.c[parts.at(-1)];
+    if (!fsNode(cwd.split('/').filter(Boolean))) cwd = '/';
+    fsSave(); return true;
   },
-  mkdir(a) {
-    if (!a[0]) return print('mkdir: name what?', 'e');
-    const p = resolve(a[0]), par = parentOf(p);
-    if (!par) return print('mkdir: parent does not exist', 'e');
-    if (par.c[p.at(-1)]) return print('mkdir: already exists', 'e');
-    par.c[p.at(-1)] = { t:'d', c:{} }; save();
-  },
-  touch(a) {
-    if (!a[0]) return print('touch: touch WHAT?', 'e');
-    const p = resolve(a[0]), par = parentOf(p);
-    if (!par) return print('touch: parent does not exist', 'e');
-    if (!par.c[p.at(-1)]) { par.c[p.at(-1)] = { t:'f', d:'' }; save(); }
-  },
-  cat(a) {
-    const n = node(resolve(a[0]));
-    if (!n) return print('cat: no such file', 'e');
-    if (n.t === 'd') return print('cat: that is a directory, nya', 'e');
-    print(n.d.replace(/\n$/, ''));
-  },
-  write(a, append) {
-    if (!a[0]) return print('usage: write <file> <text>', 'e');
-    const p = resolve(a[0]), par = parentOf(p);
-    if (!par) return print('write: parent does not exist', 'e');
-    const old = par.c[p.at(-1)];
-    if (old && old.t === 'd') return print('write: that is a directory', 'e');
-    const text = a.slice(1).join(' ') + '\n';
-    par.c[p.at(-1)] = { t:'f', d: append && old ? old.d + text : text }; save();
-  },
-  append(a) { cmds.write(a, true); },
-  rm(a) {
-    if (!a[0]) return print('rm: remove what?', 'e');
-    const p = resolve(a[0]);
-    if (!p.length) return print('rm: NOT the root. Are you crazy?!', 'e');
-    const par = parentOf(p);
-    if (!par || !par.c[p.at(-1)]) return print('rm: no such file', 'e');
-    delete par.c[p.at(-1)];
-    if (!node(cwd)) cwd = [];
-    save();
-  },
-  tree() {
-    (function walk(n, pre) {
-      for (const k of Object.keys(n.c).sort()) {
-        const c = n.c[k]; print(pre + k + (c.t === 'd' ? '/' : ''));
-        if (c.t === 'd') walk(c, pre + '  ');
-      }
-    })(fs, '');
-  },
-  calc(a) {
-    const e = a.join('');
-    if (!/^[\d+\-*/%().\s]+$/.test(e)) return print('calc: only numbers and + - * / % ( ), baka', 'e');
-    try { const r = Function('"use strict";return (' + e + ')')(); print(String(r)); }
-    catch { print('calc: that math is broken. Like you. ...kidding.', 'e'); }
-  },
-  history() { hist.forEach((h, i) => print(`${i + 1}  ${h}`)); },
-  date() { print(new Date().toString()); },
-  about() { print('FoonOS 0.1 (browser edition) - a sandbox terminal.\nFiles are saved in this browser only. It only has a command prompt. It\'s enough, okay?!'); },
-  meow() { print(' /\\_/\\\n( o.o )  nya~\n > ^ <', 'a'); },
-  reset() { fs = freshFs(); cwd = ['home']; save(); print('Sandbox wiped. Fresh start... not that I missed the old mess.'); },
+  list(p) { const n = fsNode(norm(p)); return n && n.t === 'd' ? Object.keys(n.c).sort() : null; },
+  isdir(p) { const n = fsNode(norm(p)); return !!n && n.t === 'd'; },
+  exists(p) { return !!fsNode(norm(p)); },
 };
 
-function run(line) {
-  print(`foon:/${cwd.join('/')}> ${line}`, 'd');
-  const t = line.trim(); if (!t) return;
-  hist.push(t); hi = hist.length;
-  const [name, ...args] = t.split(/\s+/);
-  const f = cmds[name.toLowerCase()];
-  if (f) f(args); else print(`Unknown command: ${name}\nType 'help', baka.`, 'e');
+// =====================================================================
+//  PURR interpreter: lexer -> parser -> async tree-walker.
+//  Async so programs can wait for input() and Ctrl+C can stop them.
+// =====================================================================
+class PurrError extends Error {
+  constructor(msg, line) { super(msg); this.msg = msg; this.line = line; }
+  get text() { return (this.line ? `line ${this.line}: ` : '') + this.msg; }
+}
+class Ret { constructor(v) { this.v = v; } }
+class Reboot {} class Halt {}
+const BRK = { sig:'break' }, CNT = { sig:'continue' };
+class PurrFn { constructor(ps, body, env, name) { Object.assign(this, { ps, body, env, name }); } }
+class Env {
+  constructor(parent) { this.vars = new Map(); this.parent = parent; }
+  def(n, v) { this.vars.set(n, v); }
+  get(n, line) {
+    for (let e = this; e; e = e.parent) if (e.vars.has(n)) return e.vars.get(n);
+    throw new PurrError(`'${n}' is not defined`, line);
+  }
+  set(n, v, line) {
+    for (let e = this; e; e = e.parent) if (e.vars.has(n)) { e.vars.set(n, v); return; }
+    throw new PurrError(`'${n}' is not defined (use let first, baka)`, line);
+  }
 }
 
-// keyboard - a hidden input so phones get a keyboard too
-term.addEventListener('click', () => kb.focus());
-kb.addEventListener('input', () => { buf += kb.value; kb.value = ''; render(); });
-kb.addEventListener('keydown', e => {
-  if (e.key === 'Enter') { run(buf); buf = ''; }
-  else if (e.key === 'Backspace') buf = buf.slice(0, -1);
-  else if (e.key === 'ArrowUp') { if (hi > 0) buf = hist[--hi]; }
-  else if (e.key === 'ArrowDown') { hi = Math.min(hist.length, hi + 1); buf = hist[hi] || ''; }
-  else if (e.key === 'Tab') {
-    const parts = buf.split(' '), last = parts.pop(), names = [...Object.keys(cmds), ...Object.keys(node(cwd)?.c || {})];
-    const m = names.filter(n => n.startsWith(last));
-    if (m.length === 1) buf = [...parts, m[0]].join(' ');
+const KEYWORDS = new Set(['let','fn','return','if','else','while','for','in','break','continue','true','false','nil','and','or','not']);
+function lex(src) {
+  const toks = []; let i = 0, line = 1, nl = false;
+  const push = t => { t.line = line; t.nl = nl; nl = false; toks.push(t); };
+  while (i < src.length) {
+    const c = src[i];
+    if (c === '\n') { line++; nl = true; i++; continue; }
+    if (/\s/.test(c)) { i++; continue; }
+    if (c === '#') { while (i < src.length && src[i] !== '\n') i++; continue; }
+    if (/\d/.test(c)) {
+      let j = i; while (j < src.length && /\d/.test(src[j])) j++;
+      if (src[j] === '.' && /\d/.test(src[j + 1] || '')) { j++; while (j < src.length && /\d/.test(src[j])) j++; }
+      push({ t:'lit', v:parseFloat(src.slice(i, j)) }); i = j; continue;
+    }
+    if (/[A-Za-z_]/.test(c)) {
+      let j = i; while (j < src.length && /\w/.test(src[j])) j++;
+      const w = src.slice(i, j);
+      if (w === 'true' || w === 'false') push({ t:'lit', v: w === 'true' });
+      else if (w === 'nil') push({ t:'lit', v:null });
+      else push(KEYWORDS.has(w) ? { t:w } : { t:'id', v:w });
+      i = j; continue;
+    }
+    if (c === '"' || c === "'") {
+      const startLine = line; let j = i + 1, s = '';
+      while (j < src.length && src[j] !== c) {
+        if (src[j] === '\\') { j++; const e = src[j]; s += e === 'n' ? '\n' : e === 't' ? '\t' : (e ?? ''); }
+        else { if (src[j] === '\n') line++; s += src[j]; }
+        j++;
+      }
+      if (j >= src.length) throw new PurrError('unterminated string', startLine);
+      push({ t:'lit', v:s }); i = j + 1; continue;
+    }
+    const two = src.slice(i, i + 2);
+    if (['==', '!=', '<=', '>='].includes(two)) { push({ t:two }); i += 2; continue; }
+    if ('+-*/%<>=(){}[],:.;'.includes(c)) { push({ t:c }); i++; continue; }
+    throw new PurrError(`unexpected character '${c}'`, line);
   }
-  else if (e.key === 'l' && e.ctrlKey) cmds.clear();
-  else return;
-  e.preventDefault(); render();
-});
+  push({ t:'eof' });
+  return toks;
+}
 
-load();
-print('FoonOS v0.1  =^.^=', 'a');
-print("W-welcome... it's not like I booted just for you. Type 'help'.\n");
-render(); kb.focus();
+const PREC = { or:1, and:2, '==':3, '!=':3, '<':4, '>':4, '<=':4, '>=':4, '+':5, '-':5, '*':6, '/':6, '%':6 };
+function parse(toks, exprOnly) {
+  let p = 0;
+  const peek = () => toks[p], next = () => toks[p++], at = t => toks[p].t === t;
+  const desc = tk => tk.t === 'eof' ? 'end of file' : tk.t === 'id' ? `'${tk.v}'` : tk.t === 'lit' ? JSON.stringify(tk.v) : `'${tk.t}'`;
+  const eat = t => { if (!at(t)) throw new PurrError(`expected '${t}' but found ${desc(peek())}`, peek().line); return next(); };
+  const semis = () => { while (at(';')) next(); };
+
+  function block() {
+    eat('{'); const body = [];
+    for (;;) { semis(); if (at('}')) break; if (at('eof')) throw new PurrError("missing '}'", peek().line); body.push(stmt()); }
+    eat('}'); return body;
+  }
+  function params() {
+    eat('('); const ps = [];
+    while (!at(')')) { ps.push(eat('id').v); if (!at(')')) eat(','); }
+    eat(')'); return ps;
+  }
+  function stmt() {
+    const tk = peek(), line = tk.line;
+    switch (tk.t) {
+      case 'let': { next(); const name = eat('id').v; eat('='); return { k:'let', name, e:expr(), line }; }
+      case 'fn':
+        if (toks[p + 1].t === 'id') { next(); const name = next().v; const ps = params(); return { k:'let', name, e:{ k:'fn', ps, body:block(), name, line }, line }; }
+        break;
+      case 'return': {
+        next();
+        const bare = at('}') || at('eof') || at(';') || peek().nl;
+        return { k:'return', e: bare ? null : expr(), line };
+      }
+      case 'if': {
+        next(); const c = expr(), th = block(); let el = null;
+        if (at('else')) { next(); el = at('if') ? [stmt()] : block(); }
+        return { k:'if', c, th, el, line };
+      }
+      case 'while': { next(); const c = expr(); return { k:'while', c, body:block(), line }; }
+      case 'for': { next(); const name = eat('id').v; eat('in'); const it = expr(); return { k:'for', name, it, body:block(), line }; }
+      case 'break': next(); return { k:'break', line };
+      case 'continue': next(); return { k:'continue', line };
+    }
+    const e = expr();
+    if (at('=')) {
+      next();
+      if (e.k !== 'id' && e.k !== 'idx') throw new PurrError("can't assign to that", line);
+      return { k:'set', target:e, e:expr(), line };
+    }
+    return { k:'expr', e, line };
+  }
+  function expr(min = 0) {
+    let left = unary();
+    for (;;) {
+      const op = peek().t, pr = PREC[op];
+      if (!pr || pr <= min) break;
+      const line = next().line;
+      left = { k:'bin', op, l:left, r:expr(pr), line };
+    }
+    return left;
+  }
+  function unary() {
+    const tk = peek();
+    if (tk.t === 'not') { next(); return { k:'un', op:'not', e:expr(2), line:tk.line }; }
+    if (tk.t === '-') { next(); return { k:'un', op:'-', e:unary(), line:tk.line }; }
+    return postfix(primary());
+  }
+  function postfix(e) {
+    for (;;) {
+      const tk = peek();
+      if (tk.t === '(' && !tk.nl) {
+        next(); const args = [];
+        while (!at(')')) { args.push(expr()); if (!at(')')) eat(','); }
+        eat(')'); e = { k:'call', f:e, args, line:tk.line };
+      } else if (tk.t === '[' && !tk.nl) {
+        next(); const i = expr(); eat(']'); e = { k:'idx', o:e, i, line:tk.line };
+      } else if (tk.t === '.') {
+        next(); e = { k:'idx', o:e, i:{ k:'lit', v:eat('id').v }, line:tk.line };
+      } else return e;
+    }
+  }
+  function primary() {
+    const tk = next();
+    switch (tk.t) {
+      case 'lit': return { k:'lit', v:tk.v };
+      case 'id': return { k:'id', name:tk.v, line:tk.line };
+      case '(': { const e = expr(); eat(')'); return e; }
+      case '[': {
+        const items = [];
+        while (!at(']')) { items.push(expr()); if (!at(']')) eat(','); }
+        eat(']'); return { k:'list', items };
+      }
+      case '{': {
+        const items = [];
+        while (!at('}')) {
+          const kt = next();
+          if (kt.t !== 'id' && kt.t !== 'lit') throw new PurrError('map keys must be names, strings or numbers', kt.line);
+          eat(':'); items.push([String(kt.v), expr()]);
+          if (!at('}')) eat(',');
+        }
+        eat('}'); return { k:'map', items };
+      }
+      case 'fn': { const ps = params(); return { k:'fn', ps, body:block(), name:null, line:tk.line }; }
+    }
+    throw new PurrError(`unexpected ${desc(tk)}`, tk.line);
+  }
+
+  if (exprOnly) { const e = expr(); if (!at('eof')) throw new PurrError(`unexpected ${desc(peek())}`, peek().line); return e; }
+  const prog = [];
+  for (;;) { semis(); if (at('eof')) break; prog.push(stmt()); }
+  return prog;
+}
+
+const isMap = v => v !== null && typeof v === 'object' && !Array.isArray(v) && !(v instanceof PurrFn);
+const truthy = v => !(v === null || v === undefined || v === false || v === 0 || v === '');
+function typeName(v) {
+  if (v === null || v === undefined) return 'nil';
+  if (Array.isArray(v)) return 'list';
+  if (v instanceof PurrFn || typeof v === 'function') return 'function';
+  if (typeof v === 'object') return 'map';
+  return { number:'number', string:'string', boolean:'bool' }[typeof v];
+}
+function show(v, inner) {
+  if (v === null || v === undefined) return 'nil';
+  if (typeof v === 'string') return inner ? JSON.stringify(v) : v;
+  if (typeof v === 'number') return Number.isInteger(v) ? String(v) : String(+v.toFixed(10));
+  if (typeof v === 'boolean') return String(v);
+  if (Array.isArray(v)) return '[' + v.map(x => show(x, true)).join(', ') + ']';
+  if (v instanceof PurrFn) return `<fn ${v.name || 'anonymous'}>`;
+  if (typeof v === 'function') return '<builtin>';
+  return '{' + Object.keys(v).map(k => k + ': ' + show(v[k], true)).join(', ') + '}';
+}
+const eq = (a, b) => a === b || ((a === null || a === undefined) && (b === null || b === undefined));
+
+function binop(op, a, b, line) {
+  if (op === '==') return eq(a, b);
+  if (op === '!=') return !eq(a, b);
+  if (op === '+') {
+    if (typeof a === 'string' || typeof b === 'string') return show(a) + show(b);
+    if (Array.isArray(a) && Array.isArray(b)) return [...a, ...b];
+  }
+  const cmp = ['<', '>', '<=', '>='].includes(op);
+  const ok = (typeof a === 'number' && typeof b === 'number') || (cmp && typeof a === 'string' && typeof b === 'string');
+  if (!ok) throw new PurrError(`can't do ${typeName(a)} ${op} ${typeName(b)}`, line);
+  switch (op) {
+    case '+': return a + b; case '-': return a - b; case '*': return a * b;
+    case '/': if (b === 0) throw new PurrError('division by zero. Even I know that, baka', line); return a / b;
+    case '%': if (b === 0) throw new PurrError('modulo by zero, baka', line); return a % b;
+    case '<': return a < b; case '>': return a > b; case '<=': return a <= b; case '>=': return a >= b;
+  }
+}
+function getIdx(o, k, line) {
+  if (Array.isArray(o) || typeof o === 'string') {
+    if (typeof k !== 'number') throw new PurrError(`index must be a number, got ${typeName(k)}`, line);
+    let i = Math.trunc(k); if (i < 0) i += o.length;
+    const v = o[i]; return v === undefined ? null : v;
+  }
+  if (isMap(o)) { const key = show(k); return Object.hasOwn(o, key) ? o[key] : null; }
+  throw new PurrError(`can't index ${typeName(o)}`, line);
+}
+function setIdx(o, k, v, line) {
+  if (Array.isArray(o)) {
+    if (typeof k !== 'number') throw new PurrError(`index must be a number, got ${typeName(k)}`, line);
+    let i = Math.trunc(k); if (i < 0) i += o.length;
+    if (i < 0 || i > o.length) throw new PurrError(`index ${k} is out of range`, line);
+    o[i] = v; return;
+  }
+  if (isMap(o)) { o[show(k)] = v; return; }
+  throw new PurrError(`can't set an index on ${typeName(o)}`, line);
+}
+
+// cooperative scheduling: yield to the browser now and then, and honor Ctrl+C
+let ops = 0, interrupted = false, depth = 0;
+const mc = new MessageChannel(), mq = [];
+mc.port1.onmessage = () => mq.shift()?.();
+async function tick(line) {
+  if (++ops % 400 === 0) await new Promise(r => { mq.push(r); mc.port2.postMessage(0); });
+  if (interrupted) { interrupted = false; throw new PurrError('interrupted (Ctrl+C)', line); }
+}
+
+async function execBlock(body, env) { for (const s of body) await exec(s, env); }
+async function loopBody(body, env) {
+  try { await execBlock(body, env); } catch (e) { if (e === BRK) return 'break'; if (e === CNT) return; throw e; }
+}
+async function exec(s, env) {
+  switch (s.k) {
+    case 'let': env.def(s.name, await ev(s.e, env)); return;
+    case 'set': {
+      const v = await ev(s.e, env);
+      if (s.target.k === 'id') env.set(s.target.name, v, s.line);
+      else setIdx(await ev(s.target.o, env), await ev(s.target.i, env), v, s.line);
+      return;
+    }
+    case 'expr': await ev(s.e, env); return;
+    case 'if':
+      if (truthy(await ev(s.c, env))) await execBlock(s.th, new Env(env));
+      else if (s.el) await execBlock(s.el, new Env(env));
+      return;
+    case 'while':
+      while (truthy(await ev(s.c, env))) { await tick(s.line); if (await loopBody(s.body, new Env(env)) === 'break') break; }
+      return;
+    case 'for': {
+      let it = await ev(s.it, env);
+      if (typeof it === 'string') it = [...it];
+      else if (isMap(it)) it = Object.keys(it);
+      else if (!Array.isArray(it)) throw new PurrError(`can't loop over ${typeName(it)}`, s.line);
+      for (const x of [...it]) {
+        await tick(s.line);
+        const e2 = new Env(env); e2.def(s.name, x);
+        if (await loopBody(s.body, e2) === 'break') break;
+      }
+      return;
+    }
+    case 'return': throw new Ret(s.e ? await ev(s.e, env) : null);
+    case 'break': throw BRK;
+    case 'continue': throw CNT;
+  }
+}
+async function ev(n, env) {
+  switch (n.k) {
+    case 'lit': return n.v;
+    case 'id': return env.get(n.name, n.line);
+    case 'list': { const a = []; for (const e of n.items) a.push(await ev(e, env)); return a; }
+    case 'map': { const o = Object.create(null); for (const [k, e] of n.items) o[k] = await ev(e, env); return o; }
+    case 'fn': return new PurrFn(n.ps, n.body, env, n.name);
+    case 'un': {
+      const v = await ev(n.e, env);
+      if (n.op === 'not') return !truthy(v);
+      if (typeof v !== 'number') throw new PurrError(`can't negate ${typeName(v)}`, n.line);
+      return -v;
+    }
+    case 'bin': {
+      if (n.op === 'and') { const l = await ev(n.l, env); return truthy(l) ? ev(n.r, env) : l; }
+      if (n.op === 'or') { const l = await ev(n.l, env); return truthy(l) ? l : ev(n.r, env); }
+      return binop(n.op, await ev(n.l, env), await ev(n.r, env), n.line);
+    }
+    case 'idx': return getIdx(await ev(n.o, env), await ev(n.i, env), n.line);
+    case 'call': {
+      const f = await ev(n.f, env), args = [];
+      for (const a of n.args) args.push(await ev(a, env));
+      return callFn(f, args, n.line);
+    }
+  }
+  throw new PurrError(`internal: unknown node ${n.k}`);
+}
+async function callFn(f, args, line) {
+  if (f instanceof PurrFn) {
+    if (depth > 800) throw new PurrError('too much recursion. Are you trying to make me dizzy?!', line);
+    const env = new Env(f.env);
+    f.ps.forEach((p, i) => env.def(p, args[i] ?? null));
+    depth++;
+    try { await execBlock(f.body, env); return null; }
+    catch (e) {
+      if (e instanceof Ret) return e.v;
+      if (e === BRK || e === CNT) throw new PurrError(`${e.sig} outside a loop`, line);
+      throw e;
+    } finally { depth--; }
+  }
+  if (typeof f === 'function') {
+    try { const r = await f(args); return r === undefined ? null : r; }
+    catch (e) { if (e instanceof PurrError && !e.line) e.line = line; throw e; }
+  }
+  throw new PurrError(`${typeName(f)} is not a function`, line);
+}
+
+// ---------------- built-in functions (the "syscalls") ----------------
+const need = (c, msg) => { if (!c) throw new PurrError(msg); };
+const isSeq = x => typeof x === 'string' || Array.isArray(x);
+const BUILTINS = {
+  print: a => { kprint(a.map(x => show(x)).join(' ')); },
+  printc: a => { kprint(a.slice(1).map(x => show(x)).join(' '), COLORS[a[0]] || String(a[0])); },
+  input: a => readline(a.length ? show(a[0]) : ''),
+  len: ([x]) => { if (isSeq(x)) return x.length; if (isMap(x)) return Object.keys(x).length; throw new PurrError(`len() of ${typeName(x)}? Seriously?`); },
+  push: ([l, x]) => { need(Array.isArray(l), 'push() needs a list'); l.push(x ?? null); return l; },
+  pop: ([l]) => { need(Array.isArray(l), 'pop() needs a list'); return l.length ? l.pop() : null; },
+  insert: ([l, i, x]) => { need(Array.isArray(l) && typeof i === 'number', 'insert(list, index, value)'); l.splice(i, 0, x ?? null); return l; },
+  slice: ([x, a, b]) => { need(isSeq(x), 'slice() needs a list or string'); return x.slice(a ?? 0, b ?? undefined); },
+  split: ([s, sep]) => { need(typeof s === 'string', 'split() needs a string'); return sep == null ? s.split(/\s+/).filter(Boolean) : s.split(show(sep)); },
+  join: ([l, sep]) => { need(Array.isArray(l), 'join() needs a list'); return l.map(x => show(x)).join(sep == null ? '' : show(sep)); },
+  str: ([x]) => show(x),
+  repr: ([x]) => show(x, true),
+  num: ([x]) => { if (typeof x === 'number') return x; const s = show(x).trim(), n = Number(s); return s === '' || Number.isNaN(n) ? null : n; },
+  int: ([x]) => { need(typeof x === 'number', 'int() needs a number'); return Math.trunc(x); },
+  round: ([x]) => { need(typeof x === 'number', 'round() needs a number'); return Math.round(x); },
+  abs: ([x]) => { need(typeof x === 'number', 'abs() needs a number'); return Math.abs(x); },
+  sqrt: ([x]) => { need(typeof x === 'number' && x >= 0, 'sqrt() needs a number >= 0'); return Math.sqrt(x); },
+  random: () => Math.random(),
+  range: ([a, b, s]) => {
+    if (b == null) { b = a; a = 0; } s = s ?? 1;
+    need(typeof a === 'number' && typeof b === 'number' && typeof s === 'number' && s !== 0, 'range(end) or range(start, end, step)');
+    need(Math.abs((b - a) / s) <= 1e6, 'range too big, baka');
+    const r = []; for (let i = a; s > 0 ? i < b : i > b; i += s) r.push(i); return r;
+  },
+  keys: ([m]) => { need(isMap(m), 'keys() needs a map'); return Object.keys(m); },
+  has: ([m, k]) => isMap(m) && Object.hasOwn(m, show(k)),
+  del: ([m, k]) => { need(isMap(m), 'del() needs a map'); delete m[show(k)]; },
+  type: ([x]) => typeName(x),
+  upper: ([s]) => show(s).toUpperCase(),
+  lower: ([s]) => show(s).toLowerCase(),
+  trim: ([s]) => show(s).trim(),
+  contains: ([x, y]) => typeof x === 'string' ? x.includes(show(y)) : Array.isArray(x) ? x.some(v => eq(v, y)) : isMap(x) && Object.hasOwn(x, show(y)),
+  startswith: ([s, p]) => show(s).startsWith(show(p)),
+  endswith: ([s, p]) => show(s).endsWith(show(p)),
+  replace: ([s, a, b]) => show(s).split(show(a)).join(show(b)),
+  indexof: ([x, y]) => typeof x === 'string' ? x.indexOf(show(y)) : Array.isArray(x) ? x.findIndex(v => eq(v, y)) : -1,
+  chr: ([n]) => String.fromCharCode(n),
+  ord: ([s]) => { need(typeof s === 'string' && s.length, 'ord() needs a string'); return s.charCodeAt(0); },
+  error: ([m]) => { throw new PurrError(show(m)); },
+  try: async ([f]) => {
+    try { await callFn(f, [], 0); return null; }
+    catch (e) {
+      if (e instanceof Reboot || e instanceof Halt) throw e;
+      return e instanceof PurrError ? e.text : String(e?.message ?? e);
+    }
+  },
+  eval: async ([src]) => ev(parse(lex(show(src)), true), globalEnv([])),
+  exec: async ([src]) => replExec(show(src)),
+  sleep: ([ms]) => new Promise(r => setTimeout(r, Math.max(0, +ms || 0))),
+  now: () => new Date().toString(),
+  time: () => Date.now(),
+  clear: () => { out.textContent = ''; },
+  color: ([c]) => { if (!Object.hasOwn(COLORS, c)) return false; textColor = COLORS[c]; return true; },
+  colors: () => Object.keys(COLORS),
+  fs_read: ([p]) => FSAPI.read(p),
+  fs_write: ([p, t]) => FSAPI.write(p, show(t)),
+  fs_list: ([p]) => FSAPI.list(p ?? '.'),
+  fs_mkdir: ([p]) => FSAPI.mkdir(p),
+  fs_rm: ([p]) => FSAPI.rm(p),
+  fs_exists: ([p]) => FSAPI.exists(p),
+  fs_isdir: ([p]) => FSAPI.isdir(p),
+  chdir: ([p]) => { const parts = norm(p), n = fsNode(parts); if (!n || n.t !== 'd') return false; cwd = '/' + parts.join('/'); return true; },
+  getcwd: () => cwd,
+  edit: ([p]) => openEditor(p),
+  run: ([p, args]) => runFile(p, Array.isArray(args) ? args : []),
+  reset_fs: () => { fs = freshFs(); cwd = '/home'; fsSave(); },
+  reboot: () => { throw new Reboot(); },
+  halt: () => { throw new Halt(); },
+};
+function globalEnv(args) {
+  const env = new Env(null);
+  for (const [k, f] of Object.entries(BUILTINS)) env.def(k, f);
+  env.def('args', args);
+  return env;
+}
+async function runSource(src, args) { await execBlock(parse(lex(src)), globalEnv(args)); }
+async function runFile(p, args) {
+  const src = FSAPI.read(p);
+  if (src == null) { kprint(`run: no such file: ${p}`, COLORS.red); return false; }
+  try { await runSource(src, args); return true; }
+  catch (e) {
+    if (e instanceof Reboot || e instanceof Halt) throw e;
+    kprint(`${p}: ${e instanceof PurrError ? e.text : e.message}`, COLORS.red);
+    return false;
+  }
+}
+let replEnv = null;
+async function replExec(src) {
+  replEnv ??= globalEnv([]);
+  try {
+    let last = null;
+    for (const s of parse(lex(src))) {
+      if (s.k === 'expr') last = await ev(s.e, replEnv); else { await exec(s, replEnv); last = null; }
+    }
+    return last;
+  } catch (e) {
+    if (e instanceof Reboot || e instanceof Halt) throw e;
+    if (e instanceof Ret) return e.v;
+    kprint(e instanceof PurrError ? e.text : String(e?.sig ? e.sig + ' outside a loop' : e.message), COLORS.red);
+    return null;
+  }
+}
+
+// ---------------- terminal line input ----------------
+let rl = null, hist = [], hIdx = 0;
+function readline(prompt) {
+  interrupted = false;
+  return new Promise(res => {
+    rl = { buf:'', res, prompt }; hIdx = hist.length;
+    promptEl.textContent = prompt; inrow.hidden = false; rlRender();
+  });
+}
+function rlRender() { lineEl.textContent = rl.buf; lineEl.style.color = textColor; term.scrollTop = term.scrollHeight; }
+function rlKey(k, ctrl) {
+  if (ctrl && k === 'c') { kprint(rl.prompt + rl.buf + '^C', COLORS.gray); rl.buf = ''; return rlRender(); }
+  if (ctrl && k === 'l') { out.textContent = ''; return rlRender(); }
+  if (ctrl) return;
+  if (k === 'Enter') {
+    const { buf, res, prompt } = rl; rl = null; inrow.hidden = true;
+    kprint(prompt + buf, COLORS.gray);
+    if (buf.trim() && hist.at(-1) !== buf) hist.push(buf);
+    return res(buf);
+  }
+  if (k === 'Backspace') rl.buf = rl.buf.slice(0, -1);
+  else if (k === 'ArrowUp') { if (hIdx > 0) rl.buf = hist[--hIdx]; }
+  else if (k === 'ArrowDown') { hIdx = Math.min(hist.length, hIdx + 1); rl.buf = hist[hIdx] ?? ''; }
+  else if (k.length === 1) rl.buf += k;
+  else return;
+  rlRender();
+}
+
+// =====================================================================
+//  vi -- a small vim-like editor. Modal editing, because I'm classy. Hmph.
+// =====================================================================
+const ed = { lines:[''], r:0, c:0, top:0, mode:'normal', cmd:'', msg:'', path:'', dirty:false, yank:null, pending:'', undo:[], done:null };
+const escHtml = s => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+function openEditor(p) {
+  const parts = norm(p), path = '/' + parts.join('/');
+  if (!parts.length || FSAPI.isdir(path)) { kprint("vi: that's a directory, baka", COLORS.red); return false; }
+  const text = FSAPI.read(path);
+  const lines = text == null || text === '' ? [''] : text.replace(/\n$/, '').split('\n');
+  Object.assign(ed, { lines, r:0, c:0, top:0, mode:'normal', cmd:'', pending:'', undo:[], path, dirty:false,
+    msg: text == null ? `"${path}" [New File]` : `"${path}" ${lines.length}L` });
+  edEl.hidden = false; edRender();
+  return new Promise(res => { ed.done = res; });
+}
+function edClose() { edEl.hidden = true; const d = ed.done; ed.done = null; d?.(true); }
+function snap() { ed.undo.push({ lines:[...ed.lines], r:ed.r, c:ed.c }); if (ed.undo.length > 200) ed.undo.shift(); }
+function edClamp() {
+  const L = ed.lines;
+  ed.r = Math.max(0, Math.min(ed.r, L.length - 1));
+  const max = ed.mode === 'insert' ? L[ed.r].length : Math.max(0, L[ed.r].length - 1);
+  ed.c = Math.max(0, Math.min(ed.c, max));
+}
+const indentOf = s => s.match(/^ */)[0];
+const isW = ch => /\w/.test(ch || '');
+
+function edKey(k, ctrl) {
+  if (ctrl) return;
+  if (ed.mode !== 'cmd') ed.msg = '';
+  if (ed.mode === 'insert') edInsert(k); else if (ed.mode === 'cmd') edCommandKey(k); else edNormal(k);
+  if (!edEl.hidden) { edClamp(); edRender(); }
+}
+function edInsert(k) {
+  const L = ed.lines, line = L[ed.r];
+  switch (k) {
+    case 'Escape': ed.mode = 'normal'; ed.c--; return;
+    case 'Enter': {
+      const before = line.slice(0, ed.c), after = line.slice(ed.c);
+      let ind = indentOf(line); if (/\{\s*$/.test(before)) ind += '  ';
+      L[ed.r] = before; L.splice(ed.r + 1, 0, ind + after.trimStart());
+      ed.r++; ed.c = ind.length; break;
+    }
+    case 'Backspace':
+      if (ed.c > 0) { L[ed.r] = line.slice(0, ed.c - 1) + line.slice(ed.c); ed.c--; }
+      else if (ed.r > 0) { ed.c = L[ed.r - 1].length; L[ed.r - 1] += line; L.splice(ed.r, 1); ed.r--; }
+      else return;
+      break;
+    case 'Delete':
+      if (ed.c < line.length) L[ed.r] = line.slice(0, ed.c) + line.slice(ed.c + 1);
+      else if (ed.r < L.length - 1) { L[ed.r] += L[ed.r + 1]; L.splice(ed.r + 1, 1); }
+      else return;
+      break;
+    case 'Tab': L[ed.r] = line.slice(0, ed.c) + '  ' + line.slice(ed.c); ed.c += 2; break;
+    case 'ArrowLeft': ed.c--; return;
+    case 'ArrowRight': ed.c++; return;
+    case 'ArrowUp': ed.r--; return;
+    case 'ArrowDown': ed.r++; return;
+    case 'Home': ed.c = 0; return;
+    case 'End': ed.c = line.length; return;
+    default: {
+      if (k.length !== 1) return;
+      let before = line.slice(0, ed.c);
+      if (k === '}' && /^ {2,}$/.test(before)) before = before.slice(2);   // auto-dedent, you're welcome
+      L[ed.r] = before + k + line.slice(ed.c); ed.c = before.length + 1;
+    }
+  }
+  ed.dirty = true;
+}
+function edNormal(k) {
+  const L = ed.lines, line = L[ed.r];
+  if (ed.pending) {
+    const p = ed.pending + k; ed.pending = '';
+    if (p === 'gg') { ed.r = 0; ed.c = 0; }
+    else if (p === 'dd') { snap(); ed.yank = [line]; L.splice(ed.r, 1); if (!L.length) L.push(''); ed.dirty = true; }
+    else if (p === 'yy') { ed.yank = [line]; ed.msg = '1 line yanked'; }
+    return;
+  }
+  const insertAt = c => { snap(); ed.c = c; ed.mode = 'insert'; };
+  switch (k) {
+    case 'h': case 'ArrowLeft': case 'Backspace': ed.c--; break;
+    case 'l': case 'ArrowRight': case ' ': ed.c++; break;
+    case 'j': case 'ArrowDown': case 'Enter': ed.r++; break;
+    case 'k': case 'ArrowUp': ed.r--; break;
+    case '0': case 'Home': ed.c = 0; break;
+    case '$': case 'End': ed.c = line.length; break;
+    case 'G': ed.r = L.length - 1; break;
+    case 'g': case 'd': case 'y': ed.pending = k; break;
+    case 'w': {
+      let c = ed.c;
+      while (c < line.length && isW(line[c])) c++;
+      while (c < line.length && !isW(line[c])) c++;
+      if (c >= line.length && ed.r < L.length - 1) { ed.r++; ed.c = indentOf(L[ed.r]).length; } else ed.c = c;
+      break;
+    }
+    case 'b': {
+      let c = ed.c - 1;
+      while (c > 0 && !isW(line[c])) c--;
+      while (c > 0 && isW(line[c - 1])) c--;
+      ed.c = Math.max(0, c); break;
+    }
+    case 'x': if (line.length) { snap(); L[ed.r] = line.slice(0, ed.c) + line.slice(ed.c + 1); ed.dirty = true; } break;
+    case 'i': insertAt(ed.c); break;
+    case 'a': insertAt(Math.min(ed.c + 1, line.length)); break;
+    case 'A': insertAt(line.length); break;
+    case 'I': insertAt(indentOf(line).length); break;
+    case 'o': case 'O': {
+      snap();
+      let ind = indentOf(line); if (k === 'o' && /\{\s*$/.test(line)) ind += '  ';
+      const at = k === 'o' ? ed.r + 1 : ed.r;
+      L.splice(at, 0, ind); ed.r = at; ed.c = ind.length; ed.mode = 'insert'; ed.dirty = true; break;
+    }
+    case 'p': case 'P':
+      if (ed.yank) { snap(); const at = k === 'p' ? ed.r + 1 : ed.r; L.splice(at, 0, ...ed.yank); ed.r = at; ed.c = indentOf(L[at]).length; ed.dirty = true; }
+      break;
+    case 'u': {
+      const s = ed.undo.pop();
+      if (s) { ed.lines = s.lines; ed.r = s.r; ed.c = s.c; ed.dirty = true; } else ed.msg = 'Already at oldest change';
+      break;
+    }
+    case ':': ed.mode = 'cmd'; ed.cmd = ''; break;
+  }
+}
+function edCommandKey(k) {
+  if (k === 'Escape') { ed.mode = 'normal'; ed.cmd = ''; return; }
+  if (k === 'Backspace') { if (!ed.cmd) ed.mode = 'normal'; else ed.cmd = ed.cmd.slice(0, -1); return; }
+  if (k === 'Enter') { const c = ed.cmd.trim(); ed.mode = 'normal'; ed.cmd = ''; edRun(c); return; }
+  if (k.length === 1) ed.cmd += k;
+}
+function edRun(c) {
+  const save = p => {
+    const target = p ? '/' + norm(p).join('/') : ed.path;
+    if (!FSAPI.write(target, ed.lines.join('\n') + '\n')) { ed.msg = "E212: Can't open file for writing (does the folder exist?)"; return false; }
+    ed.path = target; ed.dirty = false; ed.msg = `"${target}" ${ed.lines.length}L written`; return true;
+  };
+  if (c === 'w') save();
+  else if (c.startsWith('w ')) save(c.slice(2).trim());
+  else if (c === 'q') { if (ed.dirty) ed.msg = 'E37: No write since last change (add ! to override), baka'; else edClose(); }
+  else if (c === 'q!') edClose();
+  else if (c === 'wq' || c === 'x') { if (save()) edClose(); }
+  else if (/^\d+$/.test(c)) ed.r = +c - 1;
+  else if (c) ed.msg = `E492: Not an editor command: ${c}`;
+}
+function hlLine(s) {   // tiny Purr syntax highlighter
+  const cls = new Array(s.length).fill(''); let i = 0;
+  const fill = (a, b, v) => { for (let k = a; k < b; k++) cls[k] = v; };
+  while (i < s.length) {
+    const c = s[i];
+    if (c === '#') { fill(i, s.length, 'hc'); break; }
+    if (c === '"' || c === "'") {
+      let j = i + 1; while (j < s.length && s[j] !== c) { if (s[j] === '\\') j++; j++; }
+      j = Math.min(j + 1, s.length); fill(i, j, 'hs'); i = j; continue;
+    }
+    if (/\d/.test(c)) { let j = i; while (j < s.length && /[\d.]/.test(s[j])) j++; fill(i, j, 'hn'); i = j; continue; }
+    if (/[A-Za-z_]/.test(c)) {
+      let j = i; while (j < s.length && /\w/.test(s[j])) j++;
+      const w = s.slice(i, j);
+      if (KEYWORDS.has(w)) fill(i, j, 'hk'); else if (s[j] === '(') fill(i, j, 'hf');
+      i = j; continue;
+    }
+    i++;
+  }
+  return cls;
+}
+function lineHtml(s, cls, curCol) {
+  let h = '', run = '', rc = null;
+  const flush = () => { if (run) { h += rc ? `<span class="${rc}">${escHtml(run)}</span>` : escHtml(run); run = ''; } };
+  for (let k = 0; k < s.length; k++) {
+    if (k === curCol) { flush(); h += `<span class="cur">${escHtml(s[k])}</span>`; continue; }
+    const c = cls[k] || '';
+    if (c !== rc) { flush(); rc = c; }
+    run += s[k];
+  }
+  flush();
+  if (curCol != null && curCol >= s.length) h += '<span class="cur"> </span>';
+  return h;
+}
+function edRender() {
+  const rows = Math.max(3, Math.floor((edBody.clientHeight - 8) / 20));
+  if (ed.r < ed.top) ed.top = ed.r;
+  if (ed.r >= ed.top + rows) ed.top = ed.r - rows + 1;
+  const hl = ed.path.endsWith('.purr'), w = String(ed.lines.length).length;
+  let h = '';
+  for (let i = ed.top; i < ed.top + rows; i++) {
+    if (i >= ed.lines.length) { h += '<span class="tl">~</span>\n'; continue; }
+    const s = ed.lines[i];
+    h += `<span class="ln">${String(i + 1).padStart(w)} </span>` + lineHtml(s, hl ? hlLine(s) : [], i === ed.r ? ed.c : null) + '\n';
+  }
+  edBody.innerHTML = h;
+  const mode = { normal:'NORMAL', insert:'-- INSERT --', cmd:'COMMAND' }[ed.mode];
+  edStatus.textContent = ` ${mode}   ${ed.path}${ed.dirty ? ' [+]' : ''}   ${ed.r + 1}:${ed.c + 1} `;
+  edCmd.textContent = ed.mode === 'cmd' ? ':' + ed.cmd
+    : ed.msg || (ed.mode === 'normal' ? 'i=type  :w=save  :q=quit  :wq=both  dd yy p u x o gg G' : 'Esc = back to NORMAL');
+}
+
+// ---------------- keyboard routing ----------------
+function onKey(k, ctrl) {
+  if (!edEl.hidden) return edKey(k, ctrl);
+  if (rl) return rlKey(k, ctrl);
+  if (ctrl && k === 'c') interrupted = true;          // stop a runaway program
+}
+const SPECIAL = ['Enter','Backspace','Escape','Tab','ArrowUp','ArrowDown','ArrowLeft','ArrowRight','Home','End','Delete'];
+kb.addEventListener('keydown', e => {
+  if (e.key === 'Unidentified' || e.key === 'Process' || e.isComposing) return;   // phones: handled by 'input'
+  if (e.ctrlKey && ['c', 'l'].includes(e.key.toLowerCase())) { e.preventDefault(); return onKey(e.key.toLowerCase(), true); }
+  if (e.ctrlKey || e.metaKey || e.altKey) return;
+  if (e.key.length === 1 || SPECIAL.includes(e.key)) { e.preventDefault(); onKey(e.key, false); }
+});
+kb.addEventListener('input', () => { const v = kb.value; kb.value = ''; for (const ch of v) onKey(ch === '\n' ? 'Enter' : ch, false); });
+document.addEventListener('click', () => kb.focus());
+$('esc').addEventListener('click', e => { e.stopPropagation(); onKey('Escape', false); kb.focus(); });
+window.addEventListener('resize', () => { if (!edEl.hidden) edRender(); });
+
+// ---------------- boot ----------------
+const seedShell = () => document.querySelector('script[data-path="/system/shell.purr"]').textContent.replace(/^\n/, '');
+async function boot(safe) {
+  inrow.hidden = true; textColor = COLORS.white; cwd = '/home';
+  kprint('[kernel] FoonOS kernel 0.2 (javascript) ... nya', COLORS.gray);
+  const src = safe ? seedShell() : (FSAPI.read('/system/shell.purr') ?? seedShell());
+  kprint(safe ? '[kernel] SAFE MODE: starting the built-in shell' : '[kernel] starting /system/shell.purr', COLORS.gray);
+  try {
+    await runSource(src, []);
+    kprint('[kernel] the shell exited. System halted. Refresh the page to boot again.', COLORS.gray);
+  } catch (e) {
+    if (e instanceof Reboot) { out.textContent = ''; return boot(false); }
+    if (e instanceof Halt) { kprint("Fine, I'll sleep. Not because you told me to. Refresh to boot. Zzz...", COLORS.gray); return; }
+    kprint('KERNEL PANIC, nya!! The shell crashed: ' + (e instanceof PurrError ? e.text : e?.message ?? e), COLORS.red);
+    if (safe) { kprint('Even safe mode crashed?! Refresh the page...', COLORS.red); return; }
+    kprint('Booting safe mode with the original shell. Fix yours with: vi /system/shell.purr', COLORS.gray);
+    return boot(true);
+  }
+}
+fsLoad();
+kb.focus();
+boot(false);
 </script>
 </body>
 </html>
