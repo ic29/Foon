@@ -1,0 +1,190 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>FoonOS Terminal</title>
+<style>
+  :root { --bg:#000; --fg:#fff; --dim:#aaa; --ok:#5f5; --accent:#f5f; --err:#f66; }
+  html, body { margin:0; height:100%; background:var(--bg); color:var(--fg); }
+  body { font:16px/1.35 "Courier New", ui-monospace, monospace; }
+  #term { box-sizing:border-box; height:100%; padding:12px 16px; overflow-y:auto; white-space:pre-wrap; word-break:break-word; cursor:text; }
+  .p { color:var(--ok); } .a { color:var(--accent); } .e { color:var(--err); } .d { color:var(--dim); }
+  #line { display:inline; } #cur { background:var(--fg); animation:b 1s steps(1) infinite; }
+  @keyframes b { 50% { background:transparent; } }
+  #kb { position:fixed; opacity:0; left:0; bottom:0; width:1px; height:1px; border:0; }
+</style>
+</head>
+<body>
+<div id="term"><div id="out"></div><span id="prompt" class="p"></span><span id="line"></span><span id="cur">&nbsp;</span></div>
+<input id="kb" autocomplete="off" autocapitalize="off" spellcheck="false" aria-label="terminal input">
+<script>
+// FoonOS in the browser. A sandbox! Everything lives in YOUR browser only, so break whatever you want, nya~
+const out = document.getElementById('out'), lineEl = document.getElementById('line'),
+      promptEl = document.getElementById('prompt'), kb = document.getElementById('kb'), term = document.getElementById('term');
+const KEY = 'foonos-fs-v1';
+let fs, cwd = ['home'], buf = '', hist = [], hi = 0, color = '#fff';
+
+function freshFs() {
+  return { t:'d', c:{
+    home:{ t:'d', c:{ 'readme.txt':{ t:'f', d:"Welcome to FoonOS!\nThis is a sandbox. Nothing here touches your real computer.\nTry: ls, cat, mkdir, write, rm... hmph.\n" } } },
+    bin:{ t:'d', c:{} }, tmp:{ t:'d', c:{} } } };
+}
+function load() { try { fs = JSON.parse(localStorage.getItem(KEY)) || freshFs(); } catch { fs = freshFs(); } }
+function save() { try { localStorage.setItem(KEY, JSON.stringify(fs)); } catch {} }
+
+function print(text, cls) {
+  const s = document.createElement('span');
+  if (cls) s.className = cls; else s.style.color = color;
+  s.textContent = text + '\n'; out.appendChild(s);
+}
+function render() {
+  promptEl.textContent = `foon:/${cwd.join('/')}> `;
+  lineEl.textContent = buf; lineEl.style.color = color;
+  term.scrollTop = term.scrollHeight;
+}
+
+// path helpers - I-it's not like I enjoy resolving '..' for you
+function resolve(p) {
+  const parts = p && p.startsWith('/') ? [] : [...cwd];
+  for (const seg of (p || '').split('/')) {
+    if (!seg || seg === '.') continue;
+    if (seg === '..') parts.pop(); else parts.push(seg);
+  }
+  return parts;
+}
+function node(parts) { let n = fs; for (const s of parts) { if (n.t !== 'd' || !n.c[s]) return null; n = n.c[s]; } return n; }
+function parentOf(parts) { const par = node(parts.slice(0, -1)); return par && par.t === 'd' ? par : null; }
+
+const cmds = {
+  help() { print(`Commands (don't make me repeat myself, baka):
+  help              this list
+  echo <text>       say something
+  clear             wipe the screen
+  color <name|#hex> change text color (white, green, pink, cyan, yellow...)
+  ls [dir]          list files        cd <dir>       change directory
+  pwd               where am I        mkdir <dir>    make a directory
+  touch <file>      empty file        cat <file>     show a file
+  write <file> <text>   write text into a file (overwrites)
+  append <file> <text>  add a line to a file
+  rm <path>         delete (dirs too) tree           show everything
+  calc <expr>       arithmetic, e.g. calc (2+3)*4
+  history           past commands     date           current time
+  about             about FoonOS      meow           ...you know
+  reset             wipe the sandbox back to default`); },
+  echo(a) { print(a.join(' ')); },
+  clear() { out.textContent = ''; },
+  color(a) {
+    const names = { white:'#fff', green:'#5f5', pink:'#f5f', cyan:'#5ff', yellow:'#ff5', red:'#f66', blue:'#59f', orange:'#fa5' };
+    const c = names[a[0]] || (/^#[0-9a-f]{3,6}$/i.test(a[0] || '') ? a[0] : null);
+    if (!c) return print('Pick a real color. Like "green". Honestly...', 'e');
+    if (c === '#000' || c === '#000000') return print('Black on black? Are you trying to blind yourself?!', 'e');
+    color = c;
+  },
+  pwd() { print('/' + cwd.join('/')); },
+  ls(a) {
+    const n = node(resolve(a[0]));
+    if (!n) return print('ls: no such directory', 'e');
+    if (n.t === 'f') return print(a[0]);
+    const names = Object.keys(n.c).sort().map(k => n.c[k].t === 'd' ? k + '/' : k);
+    print(names.length ? names.join('  ') : '(empty... like my patience)', names.length ? null : 'd');
+  },
+  cd(a) {
+    const p = resolve(a[0] || '/home'), n = node(p);
+    if (!n || n.t !== 'd') return print('cd: not a directory, baka', 'e');
+    cwd = p;
+  },
+  mkdir(a) {
+    if (!a[0]) return print('mkdir: name what?', 'e');
+    const p = resolve(a[0]), par = parentOf(p);
+    if (!par) return print('mkdir: parent does not exist', 'e');
+    if (par.c[p.at(-1)]) return print('mkdir: already exists', 'e');
+    par.c[p.at(-1)] = { t:'d', c:{} }; save();
+  },
+  touch(a) {
+    if (!a[0]) return print('touch: touch WHAT?', 'e');
+    const p = resolve(a[0]), par = parentOf(p);
+    if (!par) return print('touch: parent does not exist', 'e');
+    if (!par.c[p.at(-1)]) { par.c[p.at(-1)] = { t:'f', d:'' }; save(); }
+  },
+  cat(a) {
+    const n = node(resolve(a[0]));
+    if (!n) return print('cat: no such file', 'e');
+    if (n.t === 'd') return print('cat: that is a directory, nya', 'e');
+    print(n.d.replace(/\n$/, ''));
+  },
+  write(a, append) {
+    if (!a[0]) return print('usage: write <file> <text>', 'e');
+    const p = resolve(a[0]), par = parentOf(p);
+    if (!par) return print('write: parent does not exist', 'e');
+    const old = par.c[p.at(-1)];
+    if (old && old.t === 'd') return print('write: that is a directory', 'e');
+    const text = a.slice(1).join(' ') + '\n';
+    par.c[p.at(-1)] = { t:'f', d: append && old ? old.d + text : text }; save();
+  },
+  append(a) { cmds.write(a, true); },
+  rm(a) {
+    if (!a[0]) return print('rm: remove what?', 'e');
+    const p = resolve(a[0]);
+    if (!p.length) return print('rm: NOT the root. Are you crazy?!', 'e');
+    const par = parentOf(p);
+    if (!par || !par.c[p.at(-1)]) return print('rm: no such file', 'e');
+    delete par.c[p.at(-1)];
+    if (!node(cwd)) cwd = [];
+    save();
+  },
+  tree() {
+    (function walk(n, pre) {
+      for (const k of Object.keys(n.c).sort()) {
+        const c = n.c[k]; print(pre + k + (c.t === 'd' ? '/' : ''));
+        if (c.t === 'd') walk(c, pre + '  ');
+      }
+    })(fs, '');
+  },
+  calc(a) {
+    const e = a.join('');
+    if (!/^[\d+\-*/%().\s]+$/.test(e)) return print('calc: only numbers and + - * / % ( ), baka', 'e');
+    try { const r = Function('"use strict";return (' + e + ')')(); print(String(r)); }
+    catch { print('calc: that math is broken. Like you. ...kidding.', 'e'); }
+  },
+  history() { hist.forEach((h, i) => print(`${i + 1}  ${h}`)); },
+  date() { print(new Date().toString()); },
+  about() { print('FoonOS 0.1 (browser edition) - a sandbox terminal.\nFiles are saved in this browser only. It only has a command prompt. It\'s enough, okay?!'); },
+  meow() { print(' /\\_/\\\n( o.o )  nya~\n > ^ <', 'a'); },
+  reset() { fs = freshFs(); cwd = ['home']; save(); print('Sandbox wiped. Fresh start... not that I missed the old mess.'); },
+};
+
+function run(line) {
+  print(`foon:/${cwd.join('/')}> ${line}`, 'd');
+  const t = line.trim(); if (!t) return;
+  hist.push(t); hi = hist.length;
+  const [name, ...args] = t.split(/\s+/);
+  const f = cmds[name.toLowerCase()];
+  if (f) f(args); else print(`Unknown command: ${name}\nType 'help', baka.`, 'e');
+}
+
+// keyboard - a hidden input so phones get a keyboard too
+term.addEventListener('click', () => kb.focus());
+kb.addEventListener('input', () => { buf += kb.value; kb.value = ''; render(); });
+kb.addEventListener('keydown', e => {
+  if (e.key === 'Enter') { run(buf); buf = ''; }
+  else if (e.key === 'Backspace') buf = buf.slice(0, -1);
+  else if (e.key === 'ArrowUp') { if (hi > 0) buf = hist[--hi]; }
+  else if (e.key === 'ArrowDown') { hi = Math.min(hist.length, hi + 1); buf = hist[hi] || ''; }
+  else if (e.key === 'Tab') {
+    const parts = buf.split(' '), last = parts.pop(), names = [...Object.keys(cmds), ...Object.keys(node(cwd)?.c || {})];
+    const m = names.filter(n => n.startsWith(last));
+    if (m.length === 1) buf = [...parts, m[0]].join(' ');
+  }
+  else if (e.key === 'l' && e.ctrlKey) cmds.clear();
+  else return;
+  e.preventDefault(); render();
+});
+
+load();
+print('FoonOS v0.1  =^.^=', 'a');
+print("W-welcome... it's not like I booted just for you. Type 'help'.\n");
+render(); kb.focus();
+</script>
+</body>
+</html>
